@@ -744,7 +744,7 @@ class MainActivity : AppCompatActivity() {
         val ids = selectedWidgets.toList()
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val orientationKey = if (landscape) "geometry_landscape" else "geometry_portrait"
-        val renderIds = if (isTileArrangeMode && landscape) {
+        val renderIds = if (landscape) {
             ids.sortedBy { id ->
                 val cfg = widgetConfig(id)
                 (cfg.optJSONObject(orientationKey)?.optInt("z", ids.indexOf(id)) ?: ids.indexOf(id))
