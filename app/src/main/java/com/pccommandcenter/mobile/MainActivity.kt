@@ -557,6 +557,8 @@ class MainActivity : AppCompatActivity() {
     private var screenMode = "custom"
     private val templateMetricViews = linkedMapOf<String, TextView>()
     private var templatePageIndex = 0
+    private lateinit var mediaSourceView: TextView
+    private lateinit var mediaTrackView: TextView
     private lateinit var tileArrangeBar: LinearLayout
     private var isTileArrangeMode = false
     private var originalWidgetOrder = linkedSetOf<String>()
@@ -632,8 +634,13 @@ class MainActivity : AppCompatActivity() {
         val calendar = CalendarView(this).apply { setBackgroundColor(Color.rgb(12, 19, 30)); setDate(System.currentTimeMillis(), false, true) }
         row.addView(calendar, LinearLayout.LayoutParams(0, dp(190), 1.1f).apply { rightMargin = dp(8) })
         val music = templatePanel("NOW PLAYING", "МЕДИА УСТРОЙСТВО")
-        music.addView(TextView(this).apply { text = "Источник: системный плеер"; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12)) })
-        music.addView(TextView(this).apply { text = "Предыдущий   Пауза / Пуск   Следующий"; textSize = 11f; setTextColor(Color.rgb(195,205,220)) })
+        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12)) }
+        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 11f; setTextColor(Color.rgb(195,205,220)) }
+        music.addView(mediaSourceView)
+        music.addView(mediaTrackView)
+        music.addView(smallButton("РАЗРЕШИТЬ ДОСТУП К МУЗЫКЕ") {
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }, LinearLayout.LayoutParams(-1, dp(34)))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
             controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
@@ -690,6 +697,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dispatchMediaCommand(action: String) {
+        val controller = PulseMediaNotificationListener.activeController
+        if (controller != null) {
+            when (action) { "previous" -> controller.transportControls.skipToPrevious(); "next" -> controller.transportControls.skipToNext(); else -> controller.transportControls.playPause() }
+            return
+        }
         val keyCode = when (action) {
             "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
             "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
@@ -1937,9 +1949,35 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Телефон отключён от компьютера", Toast.LENGTH_SHORT).show()
     }
 
-    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask) }
-    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); super.onPause() }
-    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); executor.shutdownNow(); super.onDestroy() }
+    private val mediaInfoTask = object : Runnable {
+        override fun run() {
+            if (::mediaSourceView.isInitialized) {
+                val pkg = PulseMediaNotificationListener.activePackage.orEmpty()
+                val title = PulseMediaNotificationListener.activeTitle.orEmpty()
+                val label = when {
+                    pkg.contains("spotify", true) -> "Spotify"
+                    pkg.contains("vk", true) -> "VK Музыка / VK"
+                    pkg.contains("kion", true) -> "KION Музыка"
+                    pkg.contains("chrome", true) || pkg.contains("browser", true) -> "Браузер"
+                    pkg.contains("yandex", true) -> "Яндекс Музыка / Браузер"
+                    pkg.isNotBlank() -> pkg.substringAfterLast('.')
+                    else -> "Нет активного плеера"
+                }
+                mediaSourceView.text = "Источник: $label"
+                mediaTrackView.text = title.ifBlank { "Управление воспроизведением" }
+            }
+            handler.postDelayed(this, 1500)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::templateHost.isInitialized && screenMode == "template") updateScreenModeVisibility()
+    }
+
+    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); handler.removeCallbacks(mediaInfoTask); handler.post(mediaInfoTask) }
+    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); handler.removeCallbacks(mediaInfoTask); super.onPause() }
+    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); handler.removeCallbacks(mediaInfoTask); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
