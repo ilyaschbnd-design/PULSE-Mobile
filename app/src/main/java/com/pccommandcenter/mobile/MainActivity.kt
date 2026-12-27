@@ -99,7 +99,6 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.rgb(8, 10, 14)
         window.navigationBarColor = Color.rgb(8, 10, 14)
         buildInterface()
-        requestWeatherLocation()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentPageKey == "screen") {
@@ -717,6 +716,7 @@ class MainActivity : AppCompatActivity() {
         templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
         pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
         updateTemplateClock(bigTime)
+        requestWeatherLocation()
     }
 
     private fun buildFixedCalendar(): View {
