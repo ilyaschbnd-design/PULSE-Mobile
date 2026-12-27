@@ -602,12 +602,12 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
                 setColor(when (currentTheme) { "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) })
-                setStroke(dp(1), Color.rgb(0, 190, 185))
+                setStroke(dp(1), when (currentTheme) { "neon" -> Color.rgb(56,111,105); "graphite" -> Color.rgb(67,76,88); "retro" -> Color.rgb(95,78,57); else -> Color.rgb(53,68,82) })
                 cornerRadius = dp(18).toFloat()
             }
             addView(TextView(this@MainActivity).apply {
                 text = title; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-                letterSpacing = .16f; setTextColor(Color.rgb(0, 225, 205))
+                letterSpacing = .16f; setTextColor(themeAccent())
             })
             if (subtitle.isNotBlank()) addView(TextView(this@MainActivity).apply {
                 text = subtitle; textSize = 10f; setTextColor(Color.rgb(150, 170, 190))
