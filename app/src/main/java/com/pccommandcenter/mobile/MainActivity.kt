@@ -3,6 +3,9 @@ package com.pccommandcenter.mobile
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -20,6 +23,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -146,13 +151,21 @@ class MainActivity : AppCompatActivity() {
         top.addView(statusView)
         top.addView(smallButton("QR") { startScanner() })
         root.addView(top)
-        val deviceStatus = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(7), dp(14), dp(7)); setBackgroundColor(Color.rgb(12, 16, 22)) }
-        wifiStatusView = TextView(this).apply { text = "📶  Wi-Fi: —"; textSize = 10f; setTextColor(Color.rgb(66, 165, 255)); gravity = Gravity.CENTER_VERTICAL }
+        val deviceStatus = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setBackgroundColor(Color.rgb(12, 16, 22))
+        }
+        val wifiGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        wifiStatusView = TextView(this).apply { text = "Wi-Fi: —"; textSize = 10f; setTextColor(Color.rgb(105, 190, 255)); gravity = Gravity.CENTER_VERTICAL }
+        wifiGroup.addView(WifiSignalView(this), LinearLayout.LayoutParams(dp(19), dp(19)).apply { rightMargin = dp(5) })
+        wifiGroup.addView(wifiStatusView)
         batteryStatusView = TextView(this).apply { text = "🔋  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
-        deviceStatus.addView(wifiStatusView, LinearLayout.LayoutParams(0, dp(25), 1f))
-        deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(0, dp(25), .65f))
-        deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(25), 1.15f))
+        deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
+        deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
+        deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(-2, dp(25)))
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -265,7 +278,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.5 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.6 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -577,6 +590,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPage(key: String) {
         pages.forEach { (name, view) -> view.visibility = if (name == key) View.VISIBLE else View.GONE }
+        val showDeviceStatus = key == "home" || key == "screen"
+        if (::topBar.isInitialized) topBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
+        if (::rootLayout.isInitialized && rootLayout.childCount > 1) rootLayout.getChildAt(1).visibility = if (showDeviceStatus) View.VISIBLE else View.GONE
+        val insets = WindowCompat.getInsetsController(window, window.decorView)
+        if (key == "screen") {
+            insets.hide(WindowInsetsCompat.Type.statusBars())
+            insets.systemBarsBehavior = WindowInsetsCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            insets.show(WindowInsetsCompat.Type.statusBars())
+        }
         tabButtons.forEach { (name, item) ->
             val color = if (name == key) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182)
             for (i in 0 until item.childCount) (item.getChildAt(i) as? TextView)?.setTextColor(color)
@@ -596,7 +619,7 @@ class MainActivity : AppCompatActivity() {
         val caps = if (network != null) manager.getNetworkCapabilities(network) else null
         val wifi = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) wifiSignalLevel() else -1
         val wifiLabel = when (wifi) { 0 -> "слабый"; 1 -> "средний"; 2 -> "хороший"; 3 -> "отличный"; else -> "нет связи" }
-        wifiStatusView.text = "📶  Wi-Fi: $wifiLabel"
+        wifiStatusView.text = "Wi-Fi: $wifiLabel"
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -720,7 +743,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.5"))
+                    .put("app_version", "1.0.6"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -778,7 +801,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.5 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.6 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -876,7 +899,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.5 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.6 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
@@ -922,3 +945,31 @@ class MainActivity : AppCompatActivity() {
 }
 
 class PulseCaptureActivity : CaptureActivity()
+
+
+private class WifiSignalView(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(72, 190, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = resources.displayMetrics.density * 1.8f
+        strokeCap = Paint.Cap.ROUND
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cx = w / 2f
+        val cy = h * .78f
+        val radius = w * .39f
+        for (fraction in listOf(.48f, .76f, 1f)) {
+            val r = radius * fraction
+            val path = Path().apply {
+                moveTo(cx - r, cy - r * .78f)
+                quadTo(cx, cy - r * 1.48f, cx + r, cy - r * .78f)
+            }
+            canvas.drawPath(path, paint)
+        }
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(cx, cy, w * .085f, paint)
+    }
+}
