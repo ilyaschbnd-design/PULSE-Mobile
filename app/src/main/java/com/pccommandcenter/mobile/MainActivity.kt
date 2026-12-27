@@ -681,15 +681,14 @@ class MainActivity : AppCompatActivity() {
         page1.addView(header, LinearLayout.LayoutParams(-1, 0, 1f))
         page1.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
 
-        val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
-        val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
+        val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(4)) }
+        val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         listOf(listOf("cpu" to "CPU", "gpu" to "GPU"), listOf("ram" to "ОЗУ", "network" to "СЕТЬ")).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             line.forEach { (id, label) ->
-                val card = templatePanel(label)
-                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 29f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(5), 0, 0) }
-                val detail = TextView(this@MainActivity).apply { text = ""; textSize = 10f; setTextColor(Color.rgb(145,160,178)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                val card = templatePanel(label).apply { setPadding(dp(11), dp(8), dp(11), dp(7)) }
+                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 25f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(3), 0, 0) }
+                val detail = TextView(this@MainActivity).apply { text = ""; textSize = 9f; setTextColor(Color.rgb(145,160,178)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 val graph = MiniGraphView(this@MainActivity)
                 graph.setSamples(metricHistory[id]?.toList().orEmpty())
                 templateMetricViews[id] = value
@@ -698,11 +697,12 @@ class MainActivity : AppCompatActivity() {
                 card.addView(value)
                 card.addView(detail)
                 card.addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
-                r.addView(card, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+                r.addView(card, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
             }
-            metricGrid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
+            metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(152)))
         }
-        page2.addView(metricGrid)
+        page2.addView(metricGrid, LinearLayout.LayoutParams(-1, 0, 1f))
+        page2.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
 
         val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
         page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
@@ -715,10 +715,10 @@ class MainActivity : AppCompatActivity() {
             line.forEach { (label, action) -> r.addView(smallButton(label) { sendAction(action) }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }) }
             page3.addView(r, LinearLayout.LayoutParams(-1, dp(74)))
         }
-        page3.addView(TextView(this).apply { text = "СВАЙП ←  НАЗАД К ЧАСАМ"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(themeAccent()) }, LinearLayout.LayoutParams(-1, dp(30)))
+        page3.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
         listOf(page1, page2, page3).forEach { strip.addView(it, LinearLayout.LayoutParams(width, -1)) }
         templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
-        pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
+        pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0); updateTemplatePageIndicators() }
         updateTemplateClock(bigTime)
         requestWeatherLocation()
         } catch (error: Throwable) {
@@ -745,6 +745,55 @@ class MainActivity : AppCompatActivity() {
                 addView(smallButton("ВЕРНУТЬСЯ В КАСТОМНЫЙ") { setScreenMode("custom") })
             }, FrameLayout.LayoutParams(-1, -1))
         }
+    }
+
+    private fun buildTemplatePageIndicator(): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(3)) }
+        repeat(3) { index ->
+            val marker = View(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setColor(Color.rgb(75,88,103)) }
+                isClickable = true
+                setOnClickListener { templatePageIndex = index; templatePager.smoothScrollTo(index * resources.displayMetrics.widthPixels, 0); updateTemplatePageIndicators() }
+            }
+            row.addView(marker, LinearLayout.LayoutParams(dp(20), dp(4)).apply { setMargins(dp(5), 0, dp(5), 0) })
+        }
+        templatePageIndicators.add(row)
+        updateTemplatePageIndicators()
+        return row
+    }
+
+    private fun updateTemplatePageIndicators() {
+        templatePageIndicators.forEach { row ->
+            for (i in 0 until row.childCount) {
+                row.getChildAt(i).background = GradientDrawable().apply {
+                    cornerRadius = dp(4).toFloat()
+                    setColor(if (i == templatePageIndex) themeAccent() else Color.rgb(75,88,103))
+                }
+            }
+        }
+    }
+
+    private fun openMediaAccessSettings() {
+        if (!isMediaNotificationAccessEnabled()) {
+            Toast.makeText(this, "Разреши PULSE доступ к уведомлениям и медиаплеерам", Toast.LENGTH_LONG).show()
+            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) { }
+        } else {
+            refreshActiveMediaSession()
+            Toast.makeText(this, "Ищу активный медиаплеер…", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun isMediaNotificationAccessEnabled(): Boolean {
+        val enabled = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        return enabled.contains(packageName)
+    }
+
+    private fun refreshActiveMediaSession() {
+        try {
+            val manager = getSystemService(MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            val component = android.content.ComponentName(this, PulseMediaNotificationListener::class.java)
+            PulseMediaNotificationListener.updateFromControllers(manager.getActiveSessions(component))
+        } catch (_: Exception) { }
     }
 
     private fun buildFixedCalendar(): View {
