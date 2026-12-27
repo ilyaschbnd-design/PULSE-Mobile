@@ -604,7 +604,7 @@ class MainActivity : AppCompatActivity() {
         val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         batteryStatusView.text = if (percent >= 0) (if (charging) "⚡🔋 " else "🔋 ") + "$percent%" else "🔋 —%"
         pcStatusView.text = if (pcConnected) "💻  ПК: подключён" else "💻  ПК: ожидание"
-        pcStatusView.setTextColor(if (connected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
+        pcStatusView.setTextColor(if (pcConnected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
     }
 
     @Suppress("DEPRECATION")
