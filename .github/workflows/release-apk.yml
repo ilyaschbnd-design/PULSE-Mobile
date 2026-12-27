@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PULSE_SIGNING_KEY: ${{ secrets.PULSE_KEYSTORE_BASE64 }}
+      PULSE_STORE_PASSWORD: ${{ secrets.PULSE_KEYSTORE_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -24,7 +25,7 @@ jobs:
       - name: Require release signing secrets
         run: |
           test -n "$PULSE_SIGNING_KEY" || { echo "Configure PULSE_KEYSTORE_BASE64 and signing password secrets before publishing a release."; exit 1; }
-          test -n "${{ secrets.PULSE_KEYSTORE_PASSWORD }}" || { echo "Missing PULSE_KEYSTORE_PASSWORD secret."; exit 1; }
+          test -n "$PULSE_STORE_PASSWORD" || { echo "Missing PULSE_KEYSTORE_PASSWORD secret."; exit 1; }
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
