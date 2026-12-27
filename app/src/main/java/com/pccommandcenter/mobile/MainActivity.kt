@@ -82,7 +82,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var keepScreenButton: Button
     private var keepScreenOn = false
 
+    private val metricTiles = linkedMapOf<String, TextView>()
+    private val screenTiles = linkedMapOf<String, TextView>()
+    private val widgetLabels = linkedMapOf(
+        "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
+        "gpu_temp" to "Температура GPU", "cpu_voltage" to "Напряжение CPU",
+        "gpu_voltage" to "Напряжение GPU", "ram" to "Оперативная память",
+        "network" to "Сеть", "pc" to "Компьютер"
+    )
+    private var selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
+    private var currentTheme = "dark"
+
     private fun buildInterface() {
+        selectedWidgets = prefs.getStringSet("screen_widgets", null)?.toMutableSet()
+            ?: linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
+        currentTheme = prefs.getString("theme", "dark") ?: "dark"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 10, 14))
@@ -90,22 +104,21 @@ class MainActivity : AppCompatActivity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             setBackgroundColor(Color.rgb(16, 20, 27))
         }
         val title = TextView(this).apply {
             text = "PULSE"
-            textSize = 20f
+            textSize = 21f
             setTextColor(Color.rgb(72, 190, 255))
             typeface = Typeface.DEFAULT_BOLD
         }
         statusView = TextView(this).apply {
-            text = "Не подключено"
-            textSize = 11f
+            text = "Не подключено"; textSize = 11f
             setTextColor(Color.rgb(155, 166, 182))
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(title, LinearLayout.LayoutParams(0, dp(40), 1f))
+        top.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         top.addView(statusView)
         top.addView(smallButton("QR") { startScanner() })
         root.addView(top)
@@ -114,11 +127,10 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         scroll.addView(pageHost)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
         fun page(key: String): LinearLayout {
             val layout = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(24))
+                setPadding(dp(14), dp(14), dp(14), dp(22))
                 visibility = View.GONE
             }
             pages[key] = layout
@@ -126,89 +138,220 @@ class MainActivity : AppCompatActivity() {
             return layout
         }
 
+        // Главная — только компактные плитки основных показателей.
         content = page("home")
-        pcView = addCard("КОМПЬЮТЕР", "Пока нет подключения")
-        connectionView = addCard("СОСТОЯНИЕ ПОДКЛЮЧЕНИЯ", "Отсканируй QR-код в приложении PULSE на компьютере.")
-        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        addPageHeading("МОНИТОРИНГ")
+        addMetricGrid(listOf(
+            "cpu" to "CPU · Загрузка", "cpu_temp" to "CPU · Температура",
+            "cpu_voltage" to "CPU · Напряжение", "gpu" to "GPU · Загрузка",
+            "gpu_temp" to "GPU · Температура", "gpu_voltage" to "GPU · Напряжение"
+        ))
+        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
+        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
+        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         pairButtons.addView(smallButton("Отключить") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         addPanel(pairButtons)
-        hardwareView = addCard("ОБНАРУЖЕННЫЕ КОМПЛЕКТУЮЩИЕ", "Ожидаю данные компьютера…")
-        metricsView = addCard("МОНИТОРИНГ", "Ожидаю показания датчиков…")
 
+        // Вентиляторы.
         content = page("fans")
-        fansView = addCard("ВЕНТИЛЯТОРЫ", "Ожидаю данные оборотов…")
-        addCard("ПОЯСНЕНИЕ", "Если обороты не отображаются, материнская плата или видеокарта может не предоставлять датчик RPM. PULSE покажет причину вместо пустого значения.")
+        addPageHeading("СИСТЕМА ОХЛАЖДЕНИЯ")
+        fansView = addCard("ОБОРОТЫ ВЕНТИЛЯТОРОВ", "Ожидаю данные датчиков…")
 
+        // Управление.
         content = page("control")
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        actions.addView(sectionTitle("УПРАВЛЕНИЕ ПК"))
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(smallButton("Блокировка") { sendAction("lock") }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        row1.addView(smallButton("Сон") { sendAction("sleep") }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(smallButton("Перезагрузка") { sendAction("restart") }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        row2.addView(smallButton("Выключить") { confirmShutdown() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        actions.addView(row1); actions.addView(row2)
-        addPanel(actions)
-        addCard("ПОДКЛЮЧЕНИЕ", "Команды отправляются на подключённый компьютер по локальной сети. Перед выключением появится подтверждение.")
-
-        content = page("screen")
-        screenView = addCard("МОЙ ЭКРАН", "Загружаю информацию о телефоне…")
-        addCard("ОРИЕНТАЦИЯ", "Выбери удобное положение приложения.")
-        val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        orientationRow.addView(smallButton("Авто") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; updateScreenInfo() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; updateScreenInfo() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; updateScreenInfo() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(orientationRow)
-        keepScreenButton = smallButton("Не выключать экран: ВЫКЛ") {
-            keepScreenOn = !keepScreenOn
-            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            keepScreenButton.text = "Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
-            updateScreenInfo()
+        addPageHeading("УПРАВЛЕНИЕ ПК")
+        val actionRows = listOf(
+            listOf("Блокировка" to { sendAction("lock") }, "Режим сна" to { sendAction("sleep") }),
+            listOf("Перезагрузка" to { sendAction("restart") }, "Выключить" to { confirmShutdown() })
+        )
+        actionRows.forEach { row ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.forEach { (label, action) ->
+                line.addView(smallButton(label, action), LinearLayout.LayoutParams(0, dp(54), 1f))
+            }
+            addPanel(line)
         }
-        addPanel(keepScreenButton)
+        addCard("ПОДКЛЮЧЕНИЕ", "Команды отправляются на выбранный компьютер через локальную сеть.")
 
+        // Мой экран — настраиваемые квадратные виджеты, не сведения о телефоне.
+        content = page("screen")
+        addPageHeading("МОЙ ЭКРАН")
+        screenView = TextView(this).apply { text = "Настрой виджеты в разделе «Настройки»."; setTextColor(Color.LTGRAY); textSize = 12f }
+        addScreenWidgetGrid()
+
+        // Настройки — темы и выбор плиток.
         content = page("custom")
-        addCard("НАСТРОЙКИ PULSE", "Подключение защищено одноразовым QR-кодом и токеном сессии. Данные передаются только по локальной сети.")
+        addPageHeading("НАСТРОЙКИ И КАСТОМИЗАЦИЯ")
+        addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
+        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит").forEach { (id, label) ->
+            themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        addPanel(themeRow)
+        addCard("ПЛИТКИ МОЕГО ЭКРАНА", "Отметь показатели, которые хочешь видеть на вкладке «Мой экран».")
+        widgetLabels.forEach { (id, label) ->
+            val check = android.widget.CheckBox(this).apply {
+                text = label; textSize = 13f
+                setTextColor(Color.rgb(222, 228, 237))
+                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255))
+                isChecked = selectedWidgets.contains(id)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedWidgets.add(id) else selectedWidgets.remove(id)
+                    prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).apply()
+                    rebuildScreenTiles()
+                }
+            }
+            addPanel(check)
+        }
+        addPanel(smallButton("Сбросить виджеты") {
+            selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
+            prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).apply()
+            rebuildScreenTiles()
+            showPage("screen")
+            Toast.makeText(this, "Раскладка восстановлена", Toast.LENGTH_SHORT).show()
+        })
         addPanel(smallButton("Подключить другой компьютер · QR") { startScanner() })
-        addPanel(smallButton("Отключить текущий компьютер") { disconnect() })
-        addCard("ОБНОВЛЕНИЕ ДАННЫХ", "Мониторинг обновляется автоматически каждые 2,5 секунды, пока приложение открыто.")
+        addPanel(smallButton("Отключить компьютер") { disconnect() })
 
+        // О центре — в том числе информация об Android-устройстве.
         content = page("about")
+        addPageHeading("О ЦЕНТРЕ PULSE")
         updateView = addCard("PULSE MOBILE", "Версия 1.0.1 · Нативное приложение Android")
-        addCard("ПРОЕКТ", "PULSE Mobile — приложение-компаньон для PULSE Desktop. Исходный код и сборки находятся в GitHub.")
-        addPanel(smallButton("Открыть GitHub PULSE-Mobile") {
+        val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE}\nSDK: ${Build.VERSION.SDK_INT}\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}"
+        addCard("ИНФОРМАЦИЯ О ТЕЛЕФОНЕ", deviceInfo)
+        addCard("О ПРОЕКТЕ", "PULSE Mobile — приложение-компаньон для PULSE Desktop. Мониторинг и управление компьютером работают по локальной сети.")
+        addPanel(smallButton("GitHub · PULSE Mobile") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Mobile")))
         })
+        addPanel(smallButton("GitHub · PULSE Desktop") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Desktop")))
+        })
 
+        val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(2), dp(6), dp(2), dp(6))
+            setPadding(dp(3), dp(5), dp(3), dp(5))
             setBackgroundColor(Color.rgb(16, 20, 27))
         }
-        val tabs = listOf("home" to "Главная", "fans" to "Вентиляторы", "control" to "Управление", "screen" to "Мой экран", "custom" to "Настройки", "about" to "О центре")
-        tabs.forEach { (key, label) ->
+        val tabs = listOf(
+            Triple("home", "⌂", "Главная"), Triple("fans", "◉", "Вентиляторы"),
+            Triple("control", "⌘", "Управление"), Triple("screen", "▦", "Мой экран"),
+            Triple("custom", "⚙", "Настройки"), Triple("about", "ⓘ", "О центре")
+        )
+        tabs.forEach { (key, glyph, label) ->
             val button = Button(this).apply {
-                text = label
-                textSize = 8.5f
-                minWidth = 0
-                minimumWidth = 0
-                isAllCaps = false
-                setPadding(dp(1), 0, dp(1), 0)
+                text = "$glyph\n$label"; textSize = 9f; minWidth = 0; minimumWidth = 0
+                isAllCaps = false; setPadding(dp(5), 0, dp(5), 0)
                 setTextColor(Color.rgb(155, 166, 182))
                 setBackgroundColor(Color.TRANSPARENT)
                 setOnClickListener { showPage(key) }
             }
             tabButtons[key] = button
-            nav.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f))
+            nav.addView(button, LinearLayout.LayoutParams(dp(82), dp(58)))
         }
-        root.addView(nav)
+        navScroll.addView(nav)
+        root.addView(navScroll, LinearLayout.LayoutParams(-1, dp(64)))
         setContentView(root)
         showPage("home")
-        updateScreenInfo()
+        rebuildScreenTiles()
+        applyTheme(currentTheme)
+    }
+
+    private fun addPageHeading(value: String) {
+        val heading = TextView(this).apply {
+            text = value; textSize = 11f; letterSpacing = .14f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(148, 160, 178))
+            setPadding(dp(2), dp(2), 0, dp(12))
+        }
+        addPanel(heading)
+    }
+
+    private fun addMetricGrid(items: List<Pair<String, String>>) {
+        var index = 0
+        while (index < items.size) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (offset in 0..1) {
+                val itemIndex = index + offset
+                if (itemIndex >= items.size) break
+                val (id, label) = items[itemIndex]
+                val tile = metricTile(label)
+                metricTiles[id] = tile.second
+                row.addView(tile.first, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                    if (offset == 0) rightMargin = dp(6) else leftMargin = dp(6)
+                })
+            }
+            addPanel(row)
+            index += 2
+        }
+    }
+
+    private fun metricTile(label: String): Pair<View, TextView> {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(17, 23, 32), Color.rgb(38, 53, 70))
+        }
+        val title = TextView(this).apply {
+            text = label; textSize = 10f; setTextColor(Color.rgb(145, 164, 184))
+        }
+        val value = TextView(this).apply {
+            text = "—"; textSize = 19f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(72, 190, 255)); setPadding(0, dp(8), 0, 0)
+            maxLines = 2
+        }
+        panel.addView(title); panel.addView(value)
+        return panel to value
+    }
+
+    private fun addScreenWidgetGrid() {
+        val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addPanel(holder)
+        screenWidgetHolder = holder
+        rebuildScreenTiles()
+    }
+
+    private lateinit var screenWidgetHolder: LinearLayout
+    private fun rebuildScreenTiles() {
+        if (!::screenWidgetHolder.isInitialized) return
+        screenWidgetHolder.removeAllViews()
+        screenTiles.clear()
+        val ids = selectedWidgets.toList()
+        if (ids.isEmpty()) {
+            screenWidgetHolder.addView(TextView(this).apply {
+                text = "Нет выбранных плиток. Добавь их в настройках."; textSize = 13f
+                setTextColor(Color.LTGRAY)
+            })
+            return
+        }
+        ids.chunked(2).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEachIndexed { index, id ->
+                val label = widgetLabels[id] ?: id
+                val tile = metricTile(label)
+                screenTiles[id] = tile.second
+                row.addView(tile.first, LinearLayout.LayoutParams(0, dp(118), 1f).apply {
+                    if (index == 0) rightMargin = dp(6) else leftMargin = dp(6)
+                })
+            }
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.bottomMargin = dp(10)
+            screenWidgetHolder.addView(row, params)
+        }
+    }
+
+    private fun applyTheme(theme: String) {
+        currentTheme = theme
+        prefs.edit().putString("theme", theme).apply()
+        val colors = when (theme) {
+            "light" -> Triple(Color.rgb(238,242,247), Color.rgb(255,255,255), Color.rgb(28,38,52))
+            "neon" -> Triple(Color.rgb(5,12,20), Color.rgb(12,24,34), Color.rgb(0,220,190))
+            "graphite" -> Triple(Color.rgb(19,21,25), Color.rgb(31,34,40), Color.rgb(170,180,195))
+            else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
+        }
+        window.decorView.setBackgroundColor(colors.first)
+        Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "neon" -> "Неон"; "graphite" -> "Графит"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
     }
 
     private fun showPage(key: String) {
@@ -219,22 +362,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateScreenInfo() {
-        if (!::screenView.isInitialized) return
-        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val percent = if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "Недоступно"
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val active = cm.activeNetwork
-        val caps = if (active != null) cm.getNetworkCapabilities(active) else null
-        val network = when {
-            caps == null -> "Нет подключения"
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi подключён"
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Мобильная сеть"
-            else -> "Сеть подключена"
+        if (::screenView.isInitialized) {
+            screenView.text = "Плитки мониторинга. Их состав и порядок меняются в настройках."
         }
-        screenView.text = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE}\nБатарея: $percent\nСеть: $network\nНе выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
     }
 
     private fun addCard(title: String, initial: String): TextView {
@@ -447,38 +577,39 @@ class MainActivity : AppCompatActivity() {
                 else -> "Нет данных: проверь датчик и его передачу в настройках PULSE Desktop"
             }
         }
-        val metrics = mutableListOf<String>()
-        metrics += "CPU — загрузка: " + reading(cpuData, "usage", "%", "Нет данных")
-        metrics += "CPU — температура: " + reading(sensors, "cpu_temp", " °C", missingSensor("CPU"))
-        metrics += "CPU — частота: " + reading(cpuData, "frequency", " MHz", missingSensor("CPU"))
-        metrics += "CPU — мощность: " + reading(cpuData, "power", " W", missingSensor("CPU"))
-        metrics += "GPU — загрузка: " + reading(gpuData, "usage", "%", missingSensor("GPU"))
-        metrics += "GPU — температура: " + reading(gpuData, "temperature", " °C", missingSensor("GPU"))
-        metrics += "GPU — мощность: " + reading(gpuData, "power", " W", missingSensor("GPU"))
-        metrics += "GPU — VRAM: " + if ((gpuData.opt("memory_total")?.toString()?.toDoubleOrNull() ?: 0.0) > 0.0)
-            "${gpuData.opt("memory_used")} / ${gpuData.opt("memory_total")} GB"
-        else "Не поддерживается: данные видеопамяти не предоставлены"
-        metrics += "RAM: " + reading(memory, "used", " GB", "Нет данных") + " / " + reading(memory, "total", " GB", "Нет данных") + " · " + reading(memory, "percent", "%", "Нет данных")
-        val disks = data.optJSONArray("disks") ?: JSONArray()
-        if (disks.length() == 0) metrics += "Диски: Нет данных (проверь передачу дисков в настройках PULSE Desktop)"
-        for (i in 0 until disks.length()) {
-            val disk = disks.optJSONObject(i) ?: continue
-            metrics += "Диск ${disk.optString("name", "без имени")}: ${reading(disk, "used", " GB", "Нет данных")} / ${reading(disk, "total", " GB", "Нет данных")} · ${reading(disk, "percent", "%", "Нет данных")}"
+        fun display(obj: JSONObject, key: String, unit: String, missing: String = "Нет датчика"): String {
+            val value = obj.opt(key)
+            if (value == null || value == JSONObject.NULL || value.toString().isBlank()) return missing
+            val number = value.toString().toDoubleOrNull()
+            if (number != null && number == 0.0 && (key.contains("voltage") || key == "rpm")) return missing
+            return if (number != null) String.format(java.util.Locale.US, "%.1f%s", number, unit) else "$value$unit"
         }
-        metricsView.text = metrics.joinToString("\n")
-
+        val cpuTemp = display(sensors, "cpu_temp", " °C", missingSensor("CPU"))
+        val cpuVoltage = display(sensors, "cpu_voltage", " V", "Нет датчика напряжения CPU")
+        val gpuTemp = display(gpuData, "temperature", " °C", missingSensor("GPU"))
+        val gpuVoltage = display(gpuData, "voltage", " V", "Нет датчика напряжения GPU")
+        val values = mapOf(
+            "cpu" to display(cpuData, "usage", "%", "Нет данных"),
+            "cpu_temp" to cpuTemp,
+            "cpu_voltage" to cpuVoltage,
+            "gpu" to display(gpuData, "usage", "%", missingSensor("GPU")),
+            "gpu_temp" to gpuTemp,
+            "gpu_voltage" to gpuVoltage
+        )
+        values.forEach { (key, value) -> metricTiles[key]?.text = value; screenTiles[key]?.text = value }
+        screenTiles["ram"]?.text = display(memory, "percent", "%")
+        screenTiles["network"]?.text = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
+        screenTiles["pc"]?.text = pc.optString("name", "Не подключён")
         val fans = sensors.optJSONArray("fans") ?: JSONArray()
-        fansView.text = if (fans.length() == 0) {
+        val validFans = (0 until fans.length()).mapNotNull { i -> fans.optJSONObject(i) }
+            .filter { it.optDouble("rpm", 0.0) > 0.0 }
+        fansView.text = if (validFans.isEmpty()) {
             if (sensors.optBoolean("available", false))
-                "Нет датчика оборотов: материнская плата или видеокарта не передаёт RPM либо вентиляторы отключены в настройках датчиков PULSE Desktop."
-            else
-                "Ошибка чтения: ${sensorNote ?: "служба датчиков недоступна"}"
-        } else (0 until fans.length()).mapNotNull { i ->
-            fans.optJSONObject(i)?.let { fan ->
-                val rpm = if (fan.has("rpm") && !fan.isNull("rpm")) "${fan.opt("rpm")} RPM" else "Нет данных: датчик RPM не вернул значение"
-                "${fan.optString("name", "Вентилятор")}: $rpm"
-            }
-        }.joinToString("\n")
+                "Нет датчика RPM: компьютер не передаёт обороты вентиляторов. Проверь настройки передачи датчиков в PULSE Desktop."
+            else "Ошибка чтения: ${sensorNote ?: "служба датчиков недоступна"}"
+        } else validFans.joinToString("\\n") { fan ->
+            "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
+        }
         updateView.text = "PULSE Mobile 1.0.1 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
