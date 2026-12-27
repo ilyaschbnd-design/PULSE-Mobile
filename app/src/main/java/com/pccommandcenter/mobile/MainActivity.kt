@@ -1022,23 +1022,22 @@ private class WifiSignalView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(72, 190, 255)
         style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 1.8f
+        strokeWidth = resources.displayMetrics.density * 2f
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         val cx = w / 2f
-        val cy = h * .78f
-        val radius = w * .39f
-        for (fraction in listOf(.48f, .76f, 1f)) {
-            val r = radius * fraction
-            val path = Path().apply {
-                moveTo(cx - r, cy - r * .78f)
-                quadTo(cx, cy - r * 1.48f, cx + r, cy - r * .78f)
-            }
-            canvas.drawPath(path, paint)
+        val cy = h * .82f
+        val maxRadius = w * .43f
+        for (fraction in listOf(.34f, .62f, 1f)) {
+            val radius = maxRadius * fraction
+            val bounds = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawArc(bounds, 225f, 90f, false, paint)
         }
         paint.style = Paint.Style.FILL
         canvas.drawCircle(cx, cy, w * .085f, paint)
