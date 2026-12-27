@@ -15,6 +15,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.HorizontalScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -83,6 +85,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pcStatusView: TextView
     private lateinit var screenSettingsContent: LinearLayout
     private lateinit var generalSettingsContent: LinearLayout
+    private lateinit var componentTabsHolder: LinearLayout
+    private lateinit var componentConfigHolder: LinearLayout
+    private var selectedConfigWidget = "cpu"
+    private var widgetConfigs = JSONObject()
     private lateinit var screenView: TextView
     private lateinit var keepScreenButton: Button
     private var keepScreenOn = false
@@ -107,6 +113,7 @@ class MainActivity : AppCompatActivity() {
             prefs.getStringSet("screen_widgets", null)
                 ?: setOf("cpu", "gpu", "cpu_temp", "gpu_temp")
         )
+        widgetConfigs = try { JSONObject(prefs.getString("screen_widget_config", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         currentTheme = prefs.getString("theme", "dark") ?: "dark"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -136,9 +143,9 @@ class MainActivity : AppCompatActivity() {
         top.addView(smallButton("QR") { startScanner() })
         root.addView(top)
         val deviceStatus = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(7), dp(14), dp(7)); setBackgroundColor(Color.rgb(12, 16, 22)) }
-        wifiStatusView = TextView(this).apply { text = "⌁  Wi-Fi"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
-        batteryStatusView = TextView(this).apply { text = "▰  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
-        pcStatusView = TextView(this).apply { text = "○  ПК отключён"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
+        wifiStatusView = TextView(this).apply { text = "📶  Wi-Fi: —"; textSize = 10f; setTextColor(Color.rgb(66, 165, 255)); gravity = Gravity.CENTER_VERTICAL }
+        batteryStatusView = TextView(this).apply { text = "🔋  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
+        pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         deviceStatus.addView(wifiStatusView, LinearLayout.LayoutParams(0, dp(25), 1f))
         deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(0, dp(25), .65f))
         deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(25), 1.15f))
@@ -205,26 +212,22 @@ class MainActivity : AppCompatActivity() {
         addPanel(generalSettingsContent)
 
         content = screenSettingsContent
-        addCard("ПЛИТКИ МОЕГО ЭКРАНА", "Выбери показатели для вкладки «Мой экран».")
-        widgetLabels.forEach { (id, label) ->
-            val check = android.widget.CheckBox(this).apply {
-                text = label; textSize = 13f
-                setTextColor(Color.rgb(222, 228, 237))
-                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255))
-                isChecked = selectedWidgets.contains(id)
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) selectedWidgets.add(id) else selectedWidgets.remove(id)
-                    prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).apply()
-                    rebuildScreenTiles()
-                }
-            }
-            addPanel(check)
-        }
-        addPanel(smallButton("Сбросить плитки") {
+        addCard("НАСТРОЙКА КОМПОНЕНТОВ", "Открой отдельную вкладку компонента, чтобы настроить его плитку.")
+        val componentScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        componentTabsHolder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        componentScroll.addView(componentTabsHolder)
+        addPanel(componentScroll)
+        componentConfigHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addPanel(componentConfigHolder)
+        renderComponentSettings()
+        addPanel(smallButton("Сбросить экран") {
             selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
-            prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).apply()
+            widgetConfigs = JSONObject()
+            saveWidgetSettings()
+            selectedConfigWidget = "cpu"
+            renderComponentSettings()
             rebuildScreenTiles()
-            Toast.makeText(this, "Плитки восстановлены", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Настройки экрана сброшены", Toast.LENGTH_SHORT).show()
         })
         addCard("ОРИЕНТАЦИЯ", "Положение экрана мониторинга.")
         val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -258,7 +261,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.4 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.5 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -376,44 +379,161 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var screenWidgetHolder: LinearLayout
+    private fun saveWidgetSettings() {
+        prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).putString("screen_widget_config", widgetConfigs.toString()).apply()
+    }
+
+    private fun widgetConfig(id: String): JSONObject = widgetConfigs.optJSONObject(id) ?: JSONObject()
+
+    private fun widgetOption(id: String, key: String, fallback: String): String = widgetConfig(id).optString(key, fallback)
+
+    private fun setWidgetOption(id: String, key: String, value: String) {
+        val config = widgetConfig(id)
+        config.put(key, value)
+        widgetConfigs.put(id, config)
+        saveWidgetSettings()
+        rebuildScreenTiles()
+        renderComponentSettings()
+    }
+
+    private fun renderComponentSettings() {
+        if (!::componentTabsHolder.isInitialized || !::componentConfigHolder.isInitialized) return
+        componentTabsHolder.removeAllViews()
+        widgetLabels.keys.forEach { id ->
+            val label = screenWidgetName(id)
+            val button = smallButton((if (selectedConfigWidget == id) "● " else "") + label) {
+                selectedConfigWidget = id
+                renderComponentSettings()
+            }
+            button.textSize = 10f
+            componentTabsHolder.addView(button, LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(6) })
+        }
+        componentConfigHolder.removeAllViews()
+        val id = selectedConfigWidget
+        val enabled = android.widget.CheckBox(this).apply {
+            text = "Показывать на «Мой экран»"; textSize = 13f
+            setTextColor(Color.rgb(222, 228, 237))
+            buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255))
+            isChecked = selectedWidgets.contains(id)
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) selectedWidgets.add(id) else selectedWidgets.remove(id)
+                saveWidgetSettings()
+                rebuildScreenTiles()
+                renderComponentSettings()
+            }
+        }
+        componentConfigHolder.addView(enabled, LinearLayout.LayoutParams(-1, dp(44)))
+        addConfigChoices(componentConfigHolder, "ФОРМА ПЛИТКИ", listOf("square" to "Квадрат", "round" to "Круг", "oval" to "Овал", "wide" to "Широкая"), widgetOption(id, "shape", "square")) { setWidgetOption(id, "shape", it) }
+        addConfigChoices(componentConfigHolder, "РАЗМЕР", listOf("small" to "Маленький", "normal" to "Обычный", "large" to "Крупный"), widgetOption(id, "size", "normal")) { setWidgetOption(id, "size", it) }
+        addConfigChoices(componentConfigHolder, "СТИЛЬ ДАННЫХ", listOf("classic" to "Классика", "minimal" to "Минимализм", "neon" to "Неон"), widgetOption(id, "style", "classic")) { setWidgetOption(id, "style", it) }
+        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150)
+        val scaleLabel = TextView(this).apply { text = "МАСШТАБ ДАННЫХ · $scale%"; textSize = 10f; setTextColor(Color.rgb(148, 160, 178)) }
+        componentConfigHolder.addView(scaleLabel)
+        val seek = SeekBar(this).apply { max = 80; progress = scale - 70; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)) }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) { if (fromUser) scaleLabel.text = "МАСШТАБ ДАННЫХ · ${progress + 70}%" }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) { setWidgetOption(id, "scale", (bar?.progress?.plus(70) ?: 100).toString()) }
+        })
+        componentConfigHolder.addView(seek, LinearLayout.LayoutParams(-1, dp(40)))
+        val order = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        order.addView(smallButton("↑ Вверх") { moveScreenWidget(id, -1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        order.addView(smallButton("↓ Вниз") { moveScreenWidget(id, 1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        componentConfigHolder.addView(order)
+    }
+
+    private fun addConfigChoices(parent: LinearLayout, title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+        parent.addView(sectionTitle(title), LinearLayout.LayoutParams(-1, dp(25)))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        options.forEach { (value, label) ->
+            val button = smallButton(label) { onPick(value) }
+            button.textSize = 9f
+            button.setTextColor(if (value == selected) Color.rgb(72, 190, 255) else Color.WHITE)
+            row.addView(button, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(3) })
+        }
+        parent.addView(row, LinearLayout.LayoutParams(-1, dp(44)))
+    }
+
+    private fun moveScreenWidget(id: String, step: Int) {
+        val items = selectedWidgets.toMutableList()
+        val index = items.indexOf(id)
+        val target = index + step
+        if (index < 0 || target !in items.indices) return
+        val value = items.removeAt(index)
+        items.add(target, value)
+        selectedWidgets = LinkedHashSet(items)
+        saveWidgetSettings()
+        rebuildScreenTiles()
+        renderComponentSettings()
+    }
+
+    private fun screenWidgetName(id: String): String = when (id) {
+        "cpu" -> "CPU"; "gpu" -> "GPU"; "cpu_temp" -> "CPU TEMP"; "gpu_temp" -> "GPU TEMP"
+        "cpu_voltage" -> "CPU VOLT"; "gpu_voltage" -> "GPU VOLT"; "ram" -> "RAM"; "network" -> "NETWORK"; else -> "PC"
+    }
+
     private fun rebuildScreenTiles() {
         if (!::screenWidgetHolder.isInitialized) return
         screenWidgetHolder.removeAllViews()
         screenTiles.clear()
         val ids = selectedWidgets.toList()
-        if (ids.isEmpty()) return
-        val tileSize = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 40) / 2
-        ids.chunked(2).forEach { chunk ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            chunk.forEachIndexed { index, id ->
+        var index = 0
+        while (index < ids.size) {
+            val id = ids[index]
+            val shape = widgetOption(id, "shape", "square")
+            if (shape == "wide" || shape == "oval") {
                 val tile = screenMetricTile(id)
                 screenTiles[id] = tile.second
-                row.addView(tile.first, LinearLayout.LayoutParams(0, dp(tileSize), 1f).apply {
-                    if (index == 0) rightMargin = dp(6) else leftMargin = dp(6)
-                })
+                val height = tileHeight(id)
+                screenWidgetHolder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(if (shape == "oval") minOf(height, 110) else height)).apply { bottomMargin = dp(10) })
+                index++
+            } else {
+                val nextId = ids.getOrNull(index + 1)?.takeIf { widgetOption(it, "shape", "square") != "wide" && widgetOption(it, "shape", "square") != "oval" }
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val rowHeight = maxOf(tileHeight(id), nextId?.let { tileHeight(it) } ?: 0)
+                val first = screenMetricTile(id)
+                screenTiles[id] = first.second
+                row.addView(first.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { rightMargin = dp(6) })
+                if (nextId != null) {
+                    val second = screenMetricTile(nextId)
+                    screenTiles[nextId] = second.second
+                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(6) })
+                    index += 2
+                } else {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(6) })
+                    index++
+                }
+                screenWidgetHolder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
             }
-            val params = LinearLayout.LayoutParams(-1, -2)
-            params.bottomMargin = dp(10)
-            screenWidgetHolder.addView(row, params)
         }
     }
 
+    private fun tileHeight(id: String): Int = when (widgetOption(id, "size", "normal")) { "small" -> 108; "large" -> 190; else -> 148 }
+
     private fun screenMetricTile(id: String): Pair<View, TextView> {
-        val symbols = mapOf("cpu" to "▦", "gpu" to "◈", "cpu_temp" to "♨", "gpu_temp" to "♨", "cpu_voltage" to "ϟ", "gpu_voltage" to "ϟ", "ram" to "▤", "network" to "⌁", "pc" to "▣")
+        val shape = widgetOption(id, "shape", "square")
+        val style = widgetOption(id, "style", "classic")
+        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150) / 100f
+        val fill = when (style) { "minimal" -> Color.TRANSPARENT; "neon" -> Color.rgb(8, 24, 31); else -> Color.rgb(17, 23, 32) }
+        val stroke = when (style) { "minimal" -> Color.TRANSPARENT; "neon" -> Color.rgb(45, 220, 190); else -> Color.rgb(38, 53, 70) }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = rounded(Color.rgb(17, 23, 32), Color.rgb(38, 53, 70))
-            contentDescription = widgetLabels[id] ?: id
+            background = GradientDrawable().apply { setColor(fill); setStroke(dp(if (style == "neon") 2 else 1), stroke); cornerRadius = when (shape) { "round" -> dp(tileHeight(id) / 2).toFloat(); "oval" -> dp(60).toFloat(); "wide" -> dp(24).toFloat(); else -> dp(15).toFloat() } }
+            contentDescription = screenWidgetName(id)
         }
-        val icon = TextView(this).apply { text = symbols[id] ?: "◉"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.rgb(145, 164, 184)) }
+        val title = TextView(this).apply {
+            text = screenWidgetName(id); textSize = 11f * scale; gravity = Gravity.CENTER
+            setTextColor(if (style == "neon") Color.rgb(90, 235, 205) else Color.rgb(145, 164, 184))
+            typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
+        }
         val value = TextView(this).apply {
-            text = "—"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            text = "—"; textSize = 23f * scale; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(Color.rgb(72, 190, 255))
-            setPadding(0, dp(8), 0, 0); maxLines = 2
+            setPadding(0, dp(7), 0, 0); maxLines = 2
         }
-        panel.addView(icon, LinearLayout.LayoutParams(-1, dp(38)))
+        panel.addView(title)
         panel.addView(value)
         themePanels.add(panel)
         return panel to value
@@ -458,15 +578,33 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val network = manager.activeNetwork
         val caps = if (network != null) manager.getNetworkCapabilities(network) else null
-        wifiStatusView.text = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) "⌁  Wi-Fi" else "⌁  Нет Wi-Fi"
+        val wifi = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) wifiSignalLevel() else -1
+        val wifiLabel = when (wifi) { 0 -> "слабый"; 1 -> "средний"; 2 -> "хороший"; 3 -> "отличный"; else -> "нет связи" }
+        wifiStatusView.text = "📶  Wi-Fi: $wifiLabel"
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
-        batteryStatusView.text = if (percent >= 0) "▰  $percent%" else "▰  —"
+        val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        batteryStatusView.text = if (percent >= 0) (if (charging) "⚡🔋 " else "🔋 ") + "$percent%" else "🔋 —%"
         val connected = prefs.getString("token", "").orEmpty().isNotBlank()
-        pcStatusView.text = if (connected) "●  ПК подключён" else "○  ПК отключён"
+        pcStatusView.text = if (connected) "💻  ПК: подключён" else "💻  ПК: ожидание"
         pcStatusView.setTextColor(if (connected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wifiSignalLevel(): Int {
+        return try {
+            val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = manager.activeNetwork
+            val caps = if (network != null) manager.getNetworkCapabilities(network) else null
+            val modernInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) caps?.transportInfo as? android.net.wifi.WifiInfo else null
+            val rssi = modernInfo?.rssi ?: run {
+                val wifi = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+                if (wifi.isWifiEnabled) wifi.connectionInfo?.rssi ?: -127 else -127
+            }
+            if (rssi == -127) -1 else android.net.wifi.WifiManager.calculateSignalLevel(rssi, 4)
+        } catch (_: Exception) { -1 }
     }
 
     private fun addCard(title: String, initial: String): TextView {
@@ -566,7 +704,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.4"))
+                    .put("app_version", "1.0.5"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -622,7 +760,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.3 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.5 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -714,7 +852,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.3 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.5 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         updateDeviceStatus()
@@ -752,7 +890,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Телефон отключён от компьютера", Toast.LENGTH_SHORT).show()
     }
 
-    override fun onResume() { super.onResume(); handler.removeCallbacks(pollTask); handler.post(pollTask) }
+    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask) }
     override fun onPause() { handler.removeCallbacks(pollTask); super.onPause() }
     override fun onDestroy() { handler.removeCallbacks(pollTask); executor.shutdownNow(); super.onDestroy() }
 }
