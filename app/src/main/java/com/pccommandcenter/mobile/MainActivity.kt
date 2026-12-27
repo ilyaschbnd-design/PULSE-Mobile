@@ -1,6 +1,10 @@
 package com.pccommandcenter.mobile
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.content.ClipData
 import android.graphics.Color
 import android.graphics.Typeface
@@ -95,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.rgb(8, 10, 14)
         window.navigationBarColor = Color.rgb(8, 10, 14)
         buildInterface()
+        requestWeatherLocation()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentPageKey == "screen") {
@@ -290,13 +295,9 @@ class MainActivity : AppCompatActivity() {
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = object : ScrollView(this) {
-            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                return if (isTileArrangeMode) false else super.onInterceptTouchEvent(ev)
-            }
-            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                return if (isTileArrangeMode) false else super.onTouchEvent(ev)
-            }
-        }.apply { isFillViewport = true }
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
+            override fun onTouchEvent(ev: MotionEvent): Boolean = false
+        }.apply { isFillViewport = true; isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
         pageScroll = scroll
         scroll.addView(pageHost)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -565,6 +566,10 @@ class MainActivity : AppCompatActivity() {
     private var templatePageIndex = 0
     private lateinit var mediaSourceView: TextView
     private lateinit var mediaTrackView: TextView
+    private lateinit var weatherView: TextView
+    private val metricDetails = linkedMapOf<String, TextView>()
+    private val metricGraphs = linkedMapOf<String, MiniGraphView>()
+    private val metricHistory = linkedMapOf<String, ArrayDeque<Float>>()
     private lateinit var tileArrangeBar: LinearLayout
     private var isTileArrangeMode = false
     private var originalWidgetOrder = linkedSetOf<String>()
@@ -617,11 +622,29 @@ class MainActivity : AppCompatActivity() {
         templateMetricViews.clear()
         val width = resources.displayMetrics.widthPixels.coerceAtLeast(dp(320))
         val pager = object : HorizontalScrollView(this) {
+            private var downX = 0f
             override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
                 super.onScrollChanged(l, t, oldl, oldt)
-                templatePageIndex = (l / width).coerceIn(0, 2)
+                templatePageIndex = ((l + width / 2) / width).coerceIn(0, 2)
             }
-        }.apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = event.x; return true }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val delta = event.x - downX
+                        val target = when {
+                            delta < -width * .14f -> (scrollX / width + 1).coerceAtMost(2)
+                            delta > width * .14f -> (scrollX / width - 1).coerceAtLeast(0)
+                            else -> ((scrollX + width / 2) / width).coerceIn(0, 2)
+                        }
+                        templatePageIndex = target
+                        smoothScrollTo(target * width, 0)
+                        return true
+                    }
+                }
+                return true
+            }
+        }.apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER; isSmoothScrollingEnabled = true }
         templatePager = pager
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pager.addView(strip, FrameLayout.LayoutParams(-2, -1))
