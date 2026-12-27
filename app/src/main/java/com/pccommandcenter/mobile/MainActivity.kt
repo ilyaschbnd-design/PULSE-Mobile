@@ -617,6 +617,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildTemplatePages() {
         if (!::templateHost.isInitialized || resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return
+        try {
         templateHost.removeAllViews()
         templateMetricViews.clear()
         val width = resources.displayMetrics.widthPixels.coerceAtLeast(dp(320))
@@ -718,6 +719,30 @@ class MainActivity : AppCompatActivity() {
         pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
         updateTemplateClock(bigTime)
         requestWeatherLocation()
+        } catch (error: Throwable) {
+            templateHost.removeAllViews()
+            val message = "${error.javaClass.simpleName}: ${error.message ?: "без описания"}"
+            templateHost.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(16), dp(20), dp(16))
+                addView(TextView(this@MainActivity).apply {
+                    text = "НЕ УДАЛОСЬ ОТКРЫТЬ ШАБЛОН"
+                    textSize = 16f
+                    setTextColor(Color.rgb(255, 130, 130))
+                    gravity = Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = message
+                    textSize = 12f
+                    setTextColor(Color.rgb(210, 215, 225))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(12), 0, dp(12))
+                })
+                addView(smallButton("ПОВТОРИТЬ") { buildTemplatePages() })
+                addView(smallButton("ВЕРНУТЬСЯ В КАСТОМНЫЙ") { setScreenMode("custom") })
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
     }
 
     private fun buildFixedCalendar(): View {
