@@ -896,10 +896,16 @@ class MainActivity : AppCompatActivity() {
                     in 95..99 -> "гроза"
                     else -> "погода"
                 }
+                val city = try {
+                    @Suppress("DEPRECATION")
+                    val address = android.location.Geocoder(this, java.util.Locale("ru")).getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+                    address?.locality ?: address?.subAdminArea ?: address?.adminArea
+                } catch (_: Exception) { null }
                 runOnUiThread {
-                    if (::weatherView.isInitialized) weatherView.text =
-                        if (temp.isNaN()) "Погода · нет данных"
-                        else String.format(java.util.Locale("ru"), "%.0f° · %s · ощущается %.0f°", temp, condition, feel)
+                    if (::weatherView.isInitialized) {
+                        val place = city?.takeIf { it.isNotBlank() } ?: "Моё местоположение"
+                        weatherView.text = if (temp.isNaN()) place else "$place\n" + String.format(java.util.Locale("ru"), "%.0f° · %s · ощущается %.0f°", temp, condition, feel)
+                    }
                 }
             } catch (_: Exception) {
                 runOnUiThread { if (::weatherView.isInitialized) weatherView.text = "Погода · нет соединения" }
@@ -952,20 +958,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun dispatchMediaCommand(action: String) {
-        val controller = PulseMediaNotificationListener.activeController
-        if (controller != null) {
-            when (action) { "previous" -> controller.transportControls.skipToPrevious(); "next" -> controller.transportControls.skipToNext(); else -> if (controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) controller.transportControls.pause() else controller.transportControls.play() }
+        if (!isMediaNotificationAccessEnabled()) {
+            openMediaAccessSettings()
             return
         }
-        val keyCode = when (action) {
-            "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-            else -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        refreshActiveMediaSession()
+        val controller = PulseMediaNotificationListener.activeController
+        if (controller == null) {
+            Toast.makeText(this, "Нет активной медиасессии. Запусти музыку и разреши доступ PULSE к уведомлениям.", Toast.LENGTH_LONG).show()
+            return
         }
-        val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
-        val now = android.os.SystemClock.uptimeMillis()
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0))
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, keyCode, 0))
+        try {
+            when (action) {
+                "previous" -> controller.transportControls.skipToPrevious()
+                "next" -> controller.transportControls.skipToNext()
+                else -> if (controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING || controller.playbackState?.state == android.media.session.PlaybackState.STATE_BUFFERING) controller.transportControls.pause() else controller.transportControls.play()
+            }
+            handler.postDelayed(mediaInfoTask, 350)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Этот плеер не поддерживает данную команду", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun saveWidgetSettings() {
@@ -2215,19 +2227,22 @@ class MainActivity : AppCompatActivity() {
     private val mediaInfoTask = object : Runnable {
         override fun run() {
             if (::mediaSourceView.isInitialized) {
+                refreshActiveMediaSession()
                 val pkg = PulseMediaNotificationListener.activePackage.orEmpty()
                 val title = PulseMediaNotificationListener.activeTitle.orEmpty()
+                val state = PulseMediaNotificationListener.activePlaybackState
                 val label = when {
-                    pkg.contains("spotify", true) -> "Spotify"
-                    pkg.contains("vk", true) -> "VK Музыка / VK"
-                    pkg.contains("kion", true) -> "KION Музыка"
-                    pkg.contains("chrome", true) || pkg.contains("browser", true) -> "Браузер"
-                    pkg.contains("yandex", true) -> "Яндекс Музыка / Браузер"
-                    pkg.isNotBlank() -> pkg.substringAfterLast('.')
-                    else -> "Нет активного плеера"
+                    pkg.contains("spotify", true) -> "SPOTIFY"
+                    pkg.contains("vk", true) -> "VK МУЗЫКА"
+                    pkg.contains("kion", true) -> "KION МУЗЫКА"
+                    pkg.contains("chrome", true) || pkg.contains("browser", true) || pkg.contains("opera", true) || pkg.contains("firefox", true) || pkg.contains("yandex", true) -> "БРАУЗЕР"
+                    pkg.isNotBlank() -> pkg.substringAfterLast('.').uppercase(java.util.Locale("ru"))
+                    !isMediaNotificationAccessEnabled() -> "НУЖНО РАЗРЕШЕНИЕ · НАЖМИ СЮДА"
+                    else -> "НЕТ АКТИВНОГО ПЛЕЕРА"
                 }
-                mediaSourceView.text = "Источник: $label"
-                mediaTrackView.text = title.ifBlank { "Управление воспроизведением" }
+                val playing = state == android.media.session.PlaybackState.STATE_PLAYING || state == android.media.session.PlaybackState.STATE_BUFFERING
+                mediaSourceView.text = if (pkg.isBlank() && !isMediaNotificationAccessEnabled()) label else "$label  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}"
+                mediaTrackView.text = title.ifBlank { if (pkg.isBlank()) "Запусти музыку в приложении или браузере" else "Название трека не передано плеером" }
             }
             handler.postDelayed(this, 1500)
         }
