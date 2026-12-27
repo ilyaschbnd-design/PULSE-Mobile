@@ -694,7 +694,6 @@ class MainActivity : AppCompatActivity() {
             metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(126)))
         }
         page2.addView(metricGrid)
-        page2.addView(TextView(this).apply { text = "CPU / GPU / MEMORY / NETWORK"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(115,145,165)) }, LinearLayout.LayoutParams(-1, dp(30)))
 
         val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
         page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
