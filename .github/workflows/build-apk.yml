@@ -47,6 +47,10 @@ jobs:
           PULSE_KEY_ALIAS: ${{ secrets.PULSE_KEY_ALIAS || 'pulse' }}
         run: gradle assembleRelease
 
+      - name: Validate Android source when signing key is not configured
+        if: env.PULSE_SIGNING_KEY == ''
+        run: gradle assembleDebug
+
       - name: Require permanent signing key
         if: env.PULSE_SIGNING_KEY == ''
         run: |
