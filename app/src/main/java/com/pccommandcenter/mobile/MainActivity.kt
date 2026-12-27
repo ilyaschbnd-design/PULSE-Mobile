@@ -201,19 +201,55 @@ class MainActivity : AppCompatActivity() {
         batteryStatusView = TextView(this).apply { text = "🔋  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         keepAwakeIndicator = TextView(this).apply {
-            text = "☀"
-            textSize = 19f
+            text = "⏻"
+            textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(0, 235, 255))
-            setShadowLayer(dp(5).toFloat(), 0f, 0f, Color.rgb(0, 155, 255))
+            setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.rgb(0, 155, 255))
             gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(8, 24, 34))
+                setStroke(dp(1), Color.rgb(0, 145, 190))
+            }
             contentDescription = "Экран не гаснет — режим активен"
             visibility = View.GONE
         }
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
         deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
         deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(-2, dp(25)))
-        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(dp(26), dp(25)).apply { leftMargin = dp(12) })
+        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(dp(28), dp(28)).apply { leftMargin = dp(10) })
+        batteryStatusView.maxLines = 1
+        batteryStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
+        pcStatusView.maxLines = 1
+        pcStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
+        deviceStatus.addOnLayoutChangeListener { view, left, topEdge, right, bottom, _, _, _, _ ->
+            val landscape = (right - left) > (bottom - topEdge)
+            val itemHeight = dp(if (landscape) 34 else 25)
+            view.setPadding(dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7), dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7))
+            (wifiGroup.layoutParams as LinearLayout.LayoutParams).apply {
+                width = if (landscape) 0 else -2
+                weight = if (landscape) 1f else 0f
+                height = itemHeight
+                rightMargin = dp(if (landscape) 5 else 18)
+            }.also { wifiGroup.layoutParams = it }
+            (batteryStatusView.layoutParams as LinearLayout.LayoutParams).apply {
+                width = if (landscape) 0 else -2
+                weight = if (landscape) 1f else 0f
+                height = itemHeight
+                rightMargin = dp(if (landscape) 5 else 18)
+            }.also { batteryStatusView.layoutParams = it }
+            (pcStatusView.layoutParams as LinearLayout.LayoutParams).apply {
+                width = if (landscape) 0 else -2
+                weight = if (landscape) 1f else 0f
+                height = itemHeight
+            }.also { pcStatusView.layoutParams = it }
+            wifiGroup.gravity = if (landscape) Gravity.CENTER else Gravity.CENTER_VERTICAL
+            wifiStatusView.textSize = if (landscape) 9f else 10f
+            batteryStatusView.textSize = if (landscape) 10f else 10f
+            pcStatusView.textSize = if (landscape) 10f else 10f
+            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { leftMargin = dp(if (landscape) 8 else 10) }
+        }
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -309,7 +345,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.11 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.12 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -496,8 +532,15 @@ class MainActivity : AppCompatActivity() {
         })
         componentConfigHolder.addView(seek, LinearLayout.LayoutParams(-1, dp(40)))
         val order = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        order.addView(smallButton("↑ Вверх") { moveScreenWidget(id, -1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        order.addView(smallButton("↓ Вниз") { moveScreenWidget(id, 1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        listOf(
+            "← Влево" to -1,
+            "→ Вправо" to 1,
+            "↑ Вверх" to -2,
+            "↓ Вниз" to 2
+        ).forEach { (label, step) ->
+            val moveButton = smallButton(label) { moveScreenWidget(id, step) }.apply { textSize = 9f }
+            order.addView(moveButton, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(3) })
+        }
         componentConfigHolder.addView(order)
         componentConfigHolder.addView(sectionTitle("ПРЕДПРОСМОТР МОЕГО ЭКРАНА"), LinearLayout.LayoutParams(-1, dp(30)))
         componentConfigHolder.addView(TextView(this).apply {
@@ -530,8 +573,11 @@ class MainActivity : AppCompatActivity() {
     private fun moveScreenWidget(id: String, step: Int) {
         val items = selectedWidgets.toMutableList()
         val index = items.indexOf(id)
+        if (index < 0) return
+        if (step == -1 && index % 2 == 0) return
+        if (step == 1 && (index % 2 != 0 || index + 1 >= items.size)) return
         val target = index + step
-        if (index < 0 || target !in items.indices) return
+        if (target !in items.indices) return
         val value = items.removeAt(index)
         items.add(target, value)
         selectedWidgets = LinkedHashSet(items)
@@ -979,7 +1025,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.11"))
+                    .put("app_version", "1.0.12"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -1038,7 +1084,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.11 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.12 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -1146,7 +1192,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.11 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.12 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
@@ -1198,7 +1244,7 @@ private class WifiSignalView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(72, 190, 255)
         style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 2f
+        strokeWidth = resources.displayMetrics.density * 2.2f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -1207,15 +1253,17 @@ private class WifiSignalView(context: android.content.Context) : View(context) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        val cx = w / 2f
-        val cy = h * .82f
-        val maxRadius = w * .43f
-        for (fraction in listOf(.34f, .62f, 1f)) {
-            val radius = maxRadius * fraction
-            val bounds = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-            canvas.drawArc(bounds, 225f, 90f, false, paint)
+        fun arc(left: Float, startY: Float, controlY: Float, right: Float, endY: Float) {
+            val path = Path().apply {
+                moveTo(left, startY)
+                quadTo(w / 2f, controlY, right, endY)
+            }
+            canvas.drawPath(path, paint)
         }
+        arc(w * .10f, h * .42f, h * -.02f, w * .90f, h * .42f)
+        arc(w * .27f, h * .62f, h * .30f, w * .73f, h * .62f)
+        arc(w * .42f, h * .79f, h * .63f, w * .58f, h * .79f)
         paint.style = Paint.Style.FILL
-        canvas.drawCircle(cx, cy, w * .085f, paint)
+        canvas.drawCircle(w * .50f, h * .91f, w * .075f, paint)
     }
 }
