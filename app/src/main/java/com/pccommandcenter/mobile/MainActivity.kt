@@ -306,7 +306,7 @@ class MainActivity : AppCompatActivity() {
                 visibility = View.GONE
             }
             pages[key] = layout
-            pageHost.addView(layout, LinearLayout.LayoutParams(-1, -2))
+            pageHost.addView(layout, LinearLayout.LayoutParams(-1, if (key == "screen") -1 else -2))
             return layout
         }
 
