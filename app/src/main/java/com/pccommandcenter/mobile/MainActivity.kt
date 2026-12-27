@@ -177,6 +177,19 @@ class MainActivity : AppCompatActivity() {
         content = page("screen")
         addPageHeading("МОЙ ЭКРАН")
         screenView = TextView(this).apply { text = "Настрой виджеты в разделе «Настройки»."; setTextColor(Color.LTGRAY); textSize = 12f }
+        addCard("РАСПОЛОЖЕНИЕ ЭКРАНА", "Выбери ориентацию и режим отображения.")
+        val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        orientationRow.addView(smallButton("Авто") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addPanel(orientationRow)
+        keepScreenButton = smallButton("Не выключать экран: ВЫКЛ") {
+            keepScreenOn = !keepScreenOn
+            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            keepScreenButton.text = "Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
+        }
+        addPanel(keepScreenButton)
         addScreenWidgetGrid()
 
         // Настройки — темы и выбор плиток.
@@ -223,7 +236,21 @@ class MainActivity : AppCompatActivity() {
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
         updateView = addCard("PULSE MOBILE", "Версия 1.0.2 · Нативное приложение Android")
-        val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE}\nSDK: ${Build.VERSION.SDK_INT}\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}"
+        val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryText = if (batteryLevel >= 0 && batteryScale > 0) "${batteryLevel * 100 / batteryScale}%" else "Недоступно"
+        val connectivity = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val activeNetwork = connectivity.activeNetwork
+        val capabilities = if (activeNetwork != null) connectivity.getNetworkCapabilities(activeNetwork) else null
+        val networkText = when {
+            capabilities == null -> "Нет подключения"
+            capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Мобильная сеть"
+            capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            else -> "Подключено"
+        }
+        val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid: ${Build.VERSION.RELEASE}\\nSDK: ${Build.VERSION.SDK_INT}\\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\nБатарея: $batteryText\\nСеть: $networkText"
         addCard("ИНФОРМАЦИЯ О ТЕЛЕФОНЕ", deviceInfo)
         addCard("О ПРОЕКТЕ", "PULSE Mobile — приложение-компаньон для PULSE Desktop. Мониторинг и управление компьютером работают по локальной сети.")
         addPanel(smallButton("GitHub · PULSE Mobile") {
