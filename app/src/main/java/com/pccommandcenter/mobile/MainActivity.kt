@@ -829,6 +829,39 @@ class MainActivity : AppCompatActivity() {
         view.post(task)
     }
 
+    private fun addMetricSample(key: String, value: Double) {
+        if (value.isNaN() || value.isInfinite()) return
+        val samples = metricHistory.getOrPut(key) { ArrayDeque<Float>() }
+        samples.addLast(value.toFloat())
+        while (samples.size > 48) samples.removeFirst()
+        metricGraphs[key]?.setSamples(samples.toList())
+    }
+
+    private inner class MiniGraphView(context: android.content.Context) : View(context) {
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private var samples: List<Float> = emptyList()
+        fun setSamples(values: List<Float>) { samples = values; invalidate() }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (samples.size < 2) return
+            val minValue = samples.minOrNull() ?: 0f
+            val maxValue = samples.maxOrNull() ?: 100f
+            val span = (maxValue - minValue).coerceAtLeast(1f)
+            val pad = dp(3).toFloat()
+            val path = Path()
+            samples.forEachIndexed { index, value ->
+                val x = pad + (width - 2 * pad) * index / (samples.size - 1).toFloat()
+                val y = height - pad - (value - minValue) / span * (height - 2 * pad)
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            line.color = themeAccent()
+            canvas.drawPath(path, line)
+            val area = Path(path).apply { lineTo(width - pad, height.toFloat()); lineTo(pad, height.toFloat()); close() }
+            fill.color = Color.argb(24, Color.red(themeAccent()), Color.green(themeAccent()), Color.blue(themeAccent()))
+            canvas.drawPath(area, fill)
+        }
+    }
     private fun dispatchMediaCommand(action: String) {
         val controller = PulseMediaNotificationListener.activeController
         if (controller != null) {
@@ -2003,6 +2036,14 @@ class MainActivity : AppCompatActivity() {
         val gpuTemp = display(gpuData, "temperature", " °C", missingSensor("GPU"))
         val gpuVoltage = display(gpuData, "voltage", " V", "Нет датчика напряжения GPU")
         val frequencyValue = if (cpuData.has("frequency")) display(cpuData, "frequency", " MHz") else display(cpuData, "frequency_mhz", " MHz")
+        addMetricSample("cpu", cpuData.optDouble("usage", Double.NaN))
+        addMetricSample("gpu", gpuData.optDouble("usage", Double.NaN))
+        addMetricSample("ram", memory.optDouble("percent", Double.NaN))
+        addMetricSample("network", data.optJSONObject("network")?.optDouble("down", Double.NaN) ?: Double.NaN)
+        metricDetails["cpu"]?.text = listOf(cpuTemp, display(cpuData, "power", " W", ""), cpuVoltage).filter { it.isNotBlank() && !it.startsWith("Нет датчика") }.joinToString("  ·  ")
+        metricDetails["gpu"]?.text = listOf(gpuTemp, display(gpuData, "power", " W", ""), gpuVoltage).filter { it.isNotBlank() && !it.startsWith("Нет датчика") }.joinToString("  ·  ")
+        metricDetails["ram"]?.text = if (memory.has("used_gb")) display(memory, "used_gb", " GB", "") else ""
+        metricDetails["network"]?.text = data.optJSONObject("network")?.let { display(it, "down", " MB/s", "") + " ↓" }.orEmpty()
         val values = mapOf(
             "cpu" to display(cpuData, "usage", "%", "Нет данных"),
             "cpu_temp" to cpuTemp,
