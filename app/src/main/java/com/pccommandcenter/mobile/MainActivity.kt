@@ -698,7 +698,7 @@ class MainActivity : AppCompatActivity() {
         playerTop.addView(mediaSourceView, LinearLayout.LayoutParams(0, -2, 1f))
         music.addView(playerTop)
         mediaTrackView = TextView(this).apply {
-            text = "Включи музыку на телефоне"; textSize = 15f
+            text = "На компьютере сейчас ничего не играет"; textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.rgb(235, 240, 247))
             maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
