@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var pageHost: LinearLayout
+    private lateinit var pageScroll: ScrollView
     private val pages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, LinearLayout>()
     private lateinit var wifiStatusView: TextView
@@ -225,25 +226,25 @@ class MainActivity : AppCompatActivity() {
         batteryStatusGroup.addView(batteryStatusView)
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         keepAwakeIndicator = TextView(this).apply {
-            text = "⏻ ВСЕГДА"
-            textSize = 8.5f
+            text = "ВСЕГДА ВКЛ."
+            textSize = 7.5f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(0, 235, 255))
-            setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.rgb(0, 155, 255))
+            setTextColor(Color.rgb(0, 205, 255))
             gravity = Gravity.CENTER
+            setPadding(dp(7), dp(3), dp(7), dp(3))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(Color.rgb(8, 40, 52))
-                setStroke(dp(1), Color.rgb(0, 205, 235))
-                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(0, 175, 225))
+                cornerRadius = dp(14).toFloat()
             }
-            contentDescription = "Экран всегда включён — режим активен"
+            contentDescription = "Экран всегда включён"
             visibility = View.GONE
         }
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
         deviceStatus.addView(batteryStatusGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
         deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(30), 1f))
-        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(0, dp(30), 1f))
+        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(-2, dp(22)))
         batteryStatusView.maxLines = 1
         batteryStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
         pcStatusView.maxLines = 1
@@ -262,7 +263,7 @@ class MainActivity : AppCompatActivity() {
                 width = 0; weight = 1f; height = itemHeight
             }.also { pcStatusView.layoutParams = it }
             (keepAwakeIndicator.layoutParams as LinearLayout.LayoutParams).apply {
-                width = 0; weight = 1f; height = itemHeight
+                width = -2; weight = 0f; height = dp(22)
             }.also { keepAwakeIndicator.layoutParams = it }
             wifiGroup.gravity = Gravity.CENTER
             wifiStatusView.gravity = Gravity.CENTER
@@ -272,12 +273,20 @@ class MainActivity : AppCompatActivity() {
             wifiStatusView.textSize = if (landscape) 9f else 10f
             batteryStatusView.textSize = if (landscape) 10f else 10f
             pcStatusView.textSize = if (landscape) 10f else 10f
-            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f)
+            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(-2, dp(22))
         }
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = object : ScrollView(this) {
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                return if (isTileArrangeMode) false else super.onInterceptTouchEvent(ev)
+            }
+            override fun onTouchEvent(ev: MotionEvent): Boolean {
+                return if (isTileArrangeMode) false else super.onTouchEvent(ev)
+            }
+        }.apply { isFillViewport = true }
+        pageScroll = scroll
         scroll.addView(pageHost)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun page(key: String): LinearLayout {
@@ -645,6 +654,8 @@ class MainActivity : AppCompatActivity() {
         originalWidgetOrder = LinkedHashSet(selectedWidgets)
         originalWidgetConfigs = JSONObject(widgetConfigs.toString())
         isTileArrangeMode = true
+        pageScroll.scrollTo(0, 0)
+        pageScroll.requestDisallowInterceptTouchEvent(true)
         tileArrangeBar.visibility = View.VISIBLE
         rebuildScreenTiles()
         showPage("screen")
@@ -663,6 +674,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Изменения отменены", Toast.LENGTH_SHORT).show()
         }
         isTileArrangeMode = false
+        pageScroll.requestDisallowInterceptTouchEvent(false)
         tileArrangeBar.visibility = View.GONE
         rebuildScreenTiles()
         showPage("custom")
@@ -701,7 +713,9 @@ class MainActivity : AppCompatActivity() {
         val ids = selectedWidgets.toList()
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val canvasWidth = resources.displayMetrics.widthPixels - dp(28)
-        val canvasHeight = dp(if (landscape) 350 else 590)
+        val canvasHeight = if (landscape) {
+            dp((resources.configuration.screenHeightDp - 130).coerceIn(180, 300))
+        } else dp(590)
         screenWidgetHolder.minimumHeight = canvasHeight
         screenWidgetHolder.layoutParams = screenWidgetHolder.layoutParams.apply { height = canvasHeight }
         if (ids.isEmpty()) {
@@ -734,24 +748,80 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun attachTileGestures(tile: View, id: String) {
-        var downX=0f; var downY=0f; var startLeft=0; var startTop=0
-        val detector=ScaleGestureDetector(this,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
-            override fun onScale(d:ScaleGestureDetector):Boolean {
-                val lp=tile.layoutParams as FrameLayout.LayoutParams
-                lp.width=(lp.width*d.scaleFactor).toInt().coerceIn(dp(100),screenWidgetHolder.width.coerceAtLeast(dp(100)))
-                lp.height=(lp.height*d.scaleFactor).toInt().coerceIn(dp(65),dp(500))
-                tile.layoutParams=lp
+        var downRawX = 0f
+        var downRawY = 0f
+        var startLeft = 0
+        var startTop = 0
+        var hadMultiplePointers = false
+        var rebaseNextMove = false
+
+        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val lp = tile.layoutParams as FrameLayout.LayoutParams
+                val centerX = lp.leftMargin + lp.width / 2f
+                val centerY = lp.topMargin + lp.height / 2f
+                val maxWidth = screenWidgetHolder.width.coerceAtLeast(dp(100))
+                val maxHeight = screenWidgetHolder.height.coerceAtLeast(dp(80))
+                lp.width = (lp.width * detector.scaleFactor).toInt().coerceIn(dp(90), maxWidth)
+                lp.height = (lp.height * detector.scaleFactor).toInt().coerceIn(dp(55), maxHeight)
+                lp.leftMargin = (centerX - lp.width / 2f).toInt()
+                    .coerceIn(0, (maxWidth - lp.width).coerceAtLeast(0))
+                lp.topMargin = (centerY - lp.height / 2f).toInt()
+                    .coerceIn(0, (maxHeight - lp.height).coerceAtLeast(0))
+                tile.layoutParams = lp
                 return true
             }
         })
-        tile.setOnTouchListener { v,e ->
-            detector.onTouchEvent(e)
-            when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{downX=e.rawX;downY=e.rawY;val lp=v.layoutParams as FrameLayout.LayoutParams;startLeft=lp.leftMargin;startTop=lp.topMargin;v.bringToFront();true}
-                MotionEvent.ACTION_POINTER_DOWN->true
-                MotionEvent.ACTION_MOVE->{if(e.pointerCount==1&&!detector.isInProgress){val lp=v.layoutParams as FrameLayout.LayoutParams;lp.leftMargin=(startLeft+e.rawX-downX).toInt();lp.topMargin=(startTop+e.rawY-downY).toInt();v.layoutParams=lp};true}
-                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{persistTileGeometry(v,id);true}
-                else->true
+
+        tile.setOnTouchListener { view, event ->
+            detector.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    val lp = view.layoutParams as FrameLayout.LayoutParams
+                    startLeft = lp.leftMargin
+                    startTop = lp.topMargin
+                    hadMultiplePointers = false
+                    rebaseNextMove = false
+                    view.bringToFront()
+                    pageScroll.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    hadMultiplePointers = true
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (event.pointerCount == 1 && !detector.isInProgress) {
+                        val lp = view.layoutParams as FrameLayout.LayoutParams
+                        if (hadMultiplePointers || rebaseNextMove) {
+                            downRawX = event.rawX
+                            downRawY = event.rawY
+                            startLeft = lp.leftMargin
+                            startTop = lp.topMargin
+                            hadMultiplePointers = false
+                            rebaseNextMove = false
+                        } else {
+                            val maxLeft = (screenWidgetHolder.width - lp.width).coerceAtLeast(0)
+                            val maxTop = (screenWidgetHolder.height - lp.height).coerceAtLeast(0)
+                            lp.leftMargin = (startLeft + event.rawX - downRawX).toInt().coerceIn(0, maxLeft)
+                            lp.topMargin = (startTop + event.rawY - downRawY).toInt().coerceIn(0, maxTop)
+                            view.layoutParams = lp
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    rebaseNextMove = true
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    persistTileGeometry(view, id)
+                    pageScroll.requestDisallowInterceptTouchEvent(false)
+                    true
+                }
+                else -> true
             }
         }
     }
