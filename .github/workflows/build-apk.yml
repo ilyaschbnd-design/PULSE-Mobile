@@ -29,10 +29,10 @@ jobs:
           gradle-version: '8.7'
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
-      - name: Upload PULSE Mobile 1.0.17 APK
+      - name: Upload PULSE Mobile 1.0.18 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.0.17-debug
+          name: PULSE-Mobile-1.0.18-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
