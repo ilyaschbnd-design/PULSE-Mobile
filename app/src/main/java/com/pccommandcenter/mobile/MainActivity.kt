@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var topBar: LinearLayout
     private lateinit var navBar: LinearLayout
     private val themePanels = mutableListOf<View>()
+    private val screenTilePanels = mutableListOf<View>()
 
     private fun buildInterface() {
         selectedWidgets = LinkedHashSet(
@@ -479,6 +480,8 @@ class MainActivity : AppCompatActivity() {
     private fun rebuildScreenTiles() {
         if (!::screenWidgetHolder.isInitialized) return
         screenWidgetHolder.removeAllViews()
+        themePanels.removeAll(screenTilePanels.toSet())
+        screenTilePanels.clear()
         screenTiles.clear()
         val ids = selectedWidgets.toList()
         var index = 0
@@ -518,8 +521,16 @@ class MainActivity : AppCompatActivity() {
         val shape = widgetOption(id, "shape", "square")
         val style = widgetOption(id, "style", "classic")
         val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150) / 100f
-        val fill = when (style) { "minimal" -> Color.TRANSPARENT; "neon" -> Color.rgb(8, 24, 31); else -> Color.rgb(17, 23, 32) }
-        val stroke = when (style) { "minimal" -> Color.TRANSPARENT; "neon" -> Color.rgb(45, 220, 190); else -> Color.rgb(38, 53, 70) }
+        val fill = when (style) {
+            "minimal" -> Color.TRANSPARENT
+            "neon" -> Color.rgb(8, 24, 31)
+            else -> if (currentTheme == "light") Color.WHITE else Color.rgb(17, 23, 32)
+        }
+        val stroke = when (style) {
+            "minimal" -> Color.TRANSPARENT
+            "neon" -> Color.rgb(45, 220, 190)
+            else -> if (currentTheme == "light") Color.rgb(205, 214, 225) else Color.rgb(38, 53, 70)
+        }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -529,17 +540,17 @@ class MainActivity : AppCompatActivity() {
         }
         val title = TextView(this).apply {
             text = screenWidgetName(id); textSize = 11f * scale; gravity = Gravity.CENTER
-            setTextColor(if (style == "neon") Color.rgb(90, 235, 205) else Color.rgb(145, 164, 184))
+            setTextColor(if (style == "neon") Color.rgb(90, 235, 205) else if (currentTheme == "light") Color.rgb(80, 95, 115) else Color.rgb(145, 164, 184))
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
         val value = TextView(this).apply {
             text = "—"; textSize = 23f * scale; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setTextColor(Color.rgb(72, 190, 255))
+            gravity = Gravity.CENTER; setTextColor(if (currentTheme == "light") Color.rgb(30, 115, 190) else Color.rgb(72, 190, 255))
             setPadding(0, dp(7), 0, 0); maxLines = 2
         }
         panel.addView(title)
         panel.addView(value)
-        themePanels.add(panel)
+        screenTilePanels.add(panel)
         return panel to value
     }
 
@@ -558,6 +569,7 @@ class MainActivity : AppCompatActivity() {
         themePanels.forEach { panel ->
             panel.background = rounded(colors.second, if (theme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
         }
+        if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
         window.statusBarColor = colors.first
         window.navigationBarColor = colors.first
         Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "neon" -> "Неон"; "graphite" -> "Графит"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
