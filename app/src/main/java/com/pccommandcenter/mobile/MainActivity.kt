@@ -679,7 +679,7 @@ class MainActivity : AppCompatActivity() {
         page1.addView(TextView(this).apply { text = "СВАЙП →"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(125,155,175)) }, LinearLayout.LayoutParams(-1, dp(24)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
+        page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
         val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         listOf(listOf("cpu" to "CPU", "gpu" to "GPU"), listOf("ram" to "ОЗУ", "network" to "СЕТЬ")).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -702,7 +702,7 @@ class MainActivity : AppCompatActivity() {
         page2.addView(metricGrid)
 
         val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
+        page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
         listOf(
             listOf("МИКРОФОН" to "mic_toggle", "БЛОКИРОВКА ПК" to "lock"),
             listOf("POWERSHELL · ADMIN" to "open_powershell", "ПАРАМЕТРЫ WINDOWS" to "open_settings"),
