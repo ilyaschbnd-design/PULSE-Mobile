@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var generalSettingsContent: LinearLayout
     private lateinit var componentTabsHolder: LinearLayout
     private lateinit var componentConfigHolder: LinearLayout
+    private lateinit var componentPreviewHolder: LinearLayout
     private var selectedConfigWidget = "cpu"
     private var widgetConfigs = JSONObject()
     private lateinit var keepAwakeIndicator: TextView
@@ -288,7 +289,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.8 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.9 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -458,7 +459,15 @@ class MainActivity : AppCompatActivity() {
         componentConfigHolder.addView(scaleLabel)
         val seek = SeekBar(this).apply { max = 80; progress = scale - 70; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)) }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) { if (fromUser) scaleLabel.text = "МАСШТАБ ДАННЫХ · ${progress + 70}%" }
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    scaleLabel.text = "МАСШТАБ ДАННЫХ · " + (progress + 70) + "%"
+                    val config = widgetConfig(id)
+                    config.put("scale", progress + 70)
+                    widgetConfigs.put(id, config)
+                    rebuildSettingsPreview()
+                }
+            }
             override fun onStartTrackingTouch(bar: SeekBar?) {}
             override fun onStopTrackingTouch(bar: SeekBar?) { setWidgetOption(id, "scale", (bar?.progress?.plus(70) ?: 100).toString()) }
         })
@@ -467,6 +476,20 @@ class MainActivity : AppCompatActivity() {
         order.addView(smallButton("↑ Вверх") { moveScreenWidget(id, -1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
         order.addView(smallButton("↓ Вниз") { moveScreenWidget(id, 1) }, LinearLayout.LayoutParams(0, dp(42), 1f))
         componentConfigHolder.addView(order)
+        componentConfigHolder.addView(sectionTitle("ПРЕДПРОСМОТР МОЕГО ЭКРАНА"), LinearLayout.LayoutParams(-1, dp(30)))
+        componentConfigHolder.addView(TextView(this).apply {
+            text = "Так будут выглядеть плитки с текущими настройками. Изменения отображаются сразу."
+            textSize = 10f
+            setTextColor(Color.rgb(148, 160, 178))
+            setPadding(0, 0, 0, dp(8))
+        })
+        componentPreviewHolder = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(2))
+            background = rounded(if (currentTheme == "light") Color.rgb(238,242,247) else Color.rgb(8,10,14), if (currentTheme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
+        }
+        componentConfigHolder.addView(componentPreviewHolder, LinearLayout.LayoutParams(-1, -2))
+        rebuildSettingsPreview()
     }
 
     private fun addConfigChoices(parent: LinearLayout, title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
@@ -491,6 +514,7 @@ class MainActivity : AppCompatActivity() {
         selectedWidgets = LinkedHashSet(items)
         saveWidgetSettings()
         rebuildScreenTiles()
+        rebuildSettingsPreview()
         renderComponentSettings()
     }
 
@@ -502,45 +526,66 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildScreenTiles() {
         if (!::screenWidgetHolder.isInitialized) return
-        screenWidgetHolder.removeAllViews()
-        themePanels.removeAll(screenTilePanels.toSet())
-        screenTilePanels.clear()
-        screenTiles.clear()
+        renderWidgetGrid(screenWidgetHolder, false)
+    }
+
+    private fun rebuildSettingsPreview() {
+        if (!::componentPreviewHolder.isInitialized) return
+        renderWidgetGrid(componentPreviewHolder, true)
+    }
+
+    private fun renderWidgetGrid(holder: LinearLayout, preview: Boolean) {
+        holder.removeAllViews()
+        if (!preview) {
+            themePanels.removeAll(screenTilePanels.toSet())
+            screenTilePanels.clear()
+            screenTiles.clear()
+        }
         val ids = selectedWidgets.toList()
+        if (ids.isEmpty()) {
+            holder.addView(TextView(this).apply {
+                text = if (preview) "Нет включённых плиток" else "Добавь плитки в настройках"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(148, 160, 178))
+                setPadding(0, dp(18), 0, dp(18))
+            })
+            return
+        }
         var index = 0
         while (index < ids.size) {
             val id = ids[index]
             val shape = widgetOption(id, "shape", "square")
             if (shape == "wide" || shape == "oval") {
-                val tile = screenMetricTile(id)
-                screenTiles[id] = tile.second
+                val tile = screenMetricTile(id, preview)
+                if (!preview) screenTiles[id] = tile.second
                 val height = tileHeight(id)
-                screenWidgetHolder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(if (shape == "oval") minOf(height, 110) else height)).apply { bottomMargin = dp(10) })
+                holder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(if (shape == "oval") minOf(height, 110) else height)).apply { bottomMargin = dp(8) })
                 index++
             } else {
                 val nextId = ids.getOrNull(index + 1)?.takeIf { widgetOption(it, "shape", "square") != "wide" && widgetOption(it, "shape", "square") != "oval" }
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 val rowHeight = maxOf(tileHeight(id), nextId?.let { tileHeight(it) } ?: 0)
-                val first = screenMetricTile(id)
-                screenTiles[id] = first.second
-                row.addView(first.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { rightMargin = dp(6) })
+                val first = screenMetricTile(id, preview)
+                if (!preview) screenTiles[id] = first.second
+                row.addView(first.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { rightMargin = dp(4) })
                 if (nextId != null) {
-                    val second = screenMetricTile(nextId)
-                    screenTiles[nextId] = second.second
-                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(6) })
+                    val second = screenMetricTile(nextId, preview)
+                    if (!preview) screenTiles[nextId] = second.second
+                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
                     index += 2
                 } else {
-                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(6) })
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
                     index++
                 }
-                screenWidgetHolder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                holder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
     }
 
     private fun tileHeight(id: String): Int = when (widgetOption(id, "size", "normal")) { "small" -> 108; "large" -> 190; else -> 148 }
 
-    private fun screenMetricTile(id: String): Pair<View, TextView> {
+    private fun screenMetricTile(id: String, preview: Boolean = false): Pair<View, TextView> {
         val shape = widgetOption(id, "shape", "square")
         val style = widgetOption(id, "style", "classic")
         val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150) / 100f
@@ -567,14 +612,27 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
         val value = TextView(this).apply {
-            text = "—"; textSize = 23f * scale; typeface = Typeface.DEFAULT_BOLD
+            text = if (preview) previewMetricValue(id) else "—"; textSize = 23f * scale; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(if (currentTheme == "light") Color.rgb(30, 115, 190) else Color.rgb(72, 190, 255))
             setPadding(0, dp(7), 0, 0); maxLines = 2
         }
         panel.addView(title)
         panel.addView(value)
-        screenTilePanels.add(panel)
+        if (!preview) screenTilePanels.add(panel)
         return panel to value
+    }
+
+    private fun previewMetricValue(id: String): String = when (id) {
+        "cpu", "gpu" -> "42%"
+        "cpu_temp", "gpu_temp" -> "48°C"
+        "cpu_voltage", "gpu_voltage" -> "1.02 V"
+        "cpu_power", "gpu_power" -> "65 W"
+        "frequency" -> "4.6 GHz"
+        "ram" -> "16 / 32 GB"
+        "fans" -> "1250 RPM"
+        "network" -> "12 MB/s"
+        "disks" -> "3 DRIVES"
+        else -> "PULSE PC"
     }
 
     private fun applyTheme(theme: String) {
@@ -758,7 +816,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.8"))
+                    .put("app_version", "1.0.9"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -816,7 +874,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.8 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.9 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -914,7 +972,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.8 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.9 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
