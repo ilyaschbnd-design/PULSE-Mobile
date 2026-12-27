@@ -17,6 +17,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.HorizontalScrollView
 import android.widget.SeekBar
@@ -44,6 +45,14 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val polling = AtomicBoolean(false)
     private lateinit var statusView: TextView
+    private lateinit var clockView: TextView
+    private lateinit var welcomeView: LinearLayout
+    private val clockTask = object : Runnable {
+        override fun run() {
+            if (::clockView.isInitialized) clockView.text = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            handler.postDelayed(this, 1000)
+        }
+    }
     private lateinit var pcView: TextView
     private lateinit var connectionView: TextView
     private lateinit var hardwareView: TextView
@@ -93,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             statusView.text = "Проверяю сохранённое подключение…"
             refreshSnapshot()
         } else {
-            showPairingRequired()
+            showWelcomeScreen()
         }
     }
 
@@ -114,7 +123,6 @@ class MainActivity : AppCompatActivity() {
 
     private val metricTiles = linkedMapOf<String, TextView>()
     private val screenTiles = linkedMapOf<String, TextView>()
-    private val previewTiles = linkedMapOf<String, TextView>()
     private val previewTiles = linkedMapOf<String, TextView>()
     private val widgetLabels = linkedMapOf(
         "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
@@ -163,8 +171,22 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
-        top.addView(statusView)
-        top.addView(smallButton("QR") { startScanner() })
+        clockView = TextView(this).apply {
+            text = "00:00:00"
+            textSize = 14f
+            typeface = Typeface.create("monospace", Typeface.BOLD)
+            setTextColor(Color.rgb(85, 215, 255))
+            gravity = Gravity.CENTER
+            setPadding(dp(15), dp(8), dp(15), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(10, 30, 43))
+                setStroke(dp(1), Color.rgb(35, 145, 190))
+                cornerRadius = dp(28).toFloat()
+            }
+            contentDescription = "Текущее время"
+        }
+        statusView = TextView(this).apply { visibility = View.GONE }
+        top.addView(clockView, LinearLayout.LayoutParams(-2, dp(38)))
         root.addView(top)
         val deviceStatus = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -343,6 +365,9 @@ class MainActivity : AppCompatActivity() {
             nav.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
+        welcomeView = buildWelcomeView()
+        root.addView(welcomeView, LinearLayout.LayoutParams(-1, 0, 1f))
+        welcomeView.visibility = View.GONE
         setContentView(root)
         showPage("home")
         showSettingsSection(true)
@@ -574,7 +599,7 @@ class MainActivity : AppCompatActivity() {
                     row.addView(second.first, LinearLayout.LayoutParams(0, dp(tileHeight(nextId)), 1f).apply { leftMargin = dp(4) })
                     index += 2
                 } else {
-                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(tileHeight(id)), 1f).apply { leftMargin = dp(4) })
                     index++
                 }
                 holder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
@@ -587,7 +612,8 @@ class MainActivity : AppCompatActivity() {
     private fun screenMetricTile(id: String, preview: Boolean = false): Pair<View, TextView> {
         val shape = widgetOption(id, "shape", "square")
         val style = widgetOption(id, "style", "classic")
-        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150) / 100f
+        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 250) / 100f
+        val sizeFactor = when (widgetOption(id, "size", "normal")) { "small" -> 0.78f; "large" -> 1.12f; else -> 1f }
         val fill = when (style) {
             "minimal" -> Color.TRANSPARENT
             "neon" -> Color.rgb(8, 24, 31)
@@ -754,12 +780,162 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
+    private fun buildWelcomeView(): LinearLayout {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(34))
+            setBackgroundColor(Color.rgb(8, 11, 17))
+        }
+        val glow = TextView(this).apply {
+            text = "P"
+            textSize = 54f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(85, 210, 255))
+            setShadowLayer(dp(18).toFloat(), 0f, 0f, Color.rgb(0, 115, 220))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(13, 30, 47))
+                setStroke(dp(2), Color.rgb(40, 155, 220))
+            }
+        }
+        val iconFrame = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(13, 30, 47))
+                setStroke(dp(2), Color.rgb(40, 155, 220))
+            }
+        }
+        val appIcon = ImageView(this).apply {
+            try { setImageDrawable(packageManager.getApplicationIcon(packageName)) } catch (_: Exception) { setImageDrawable(null) }
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        iconFrame.addView(appIcon, LinearLayout.LayoutParams(dp(104), dp(104)))
+        page.addView(iconFrame, LinearLayout.LayoutParams(dp(132), dp(132)).apply { bottomMargin = dp(26) })
+        page.addView(TextView(this).apply {
+            text = "PULSE"
+            textSize = 32f
+            letterSpacing = .16f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(82, 195, 255))
+        }, LinearLayout.LayoutParams(-1, -2))
+        page.addView(TextView(this).apply {
+            text = "МОНИТОРИНГ И УПРАВЛЕНИЕ ПК"
+            textSize = 10f
+            letterSpacing = .18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(132, 153, 177))
+            setPadding(0, dp(8), 0, dp(34))
+        }, LinearLayout.LayoutParams(-1, -2))
+        val scan = welcomeButton("Подключиться по QR", true) { startScanner() }
+        page.addView(scan, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(12) })
+        val manual = welcomeButton("Подключиться вручную", false) { showManualPairDialog() }
+        page.addView(manual, LinearLayout.LayoutParams(-1, dp(56)))
+        page.addView(TextView(this).apply {
+            text = "Локальное подключение к компьютеру через PULSE Desktop"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(105, 121, 143))
+            setPadding(dp(12), dp(28), dp(12), 0)
+        }, LinearLayout.LayoutParams(-1, -2))
+        return page
+    }
+
+    private fun welcomeButton(label: String, primary: Boolean, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 14f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (primary) Color.WHITE else Color.rgb(93, 202, 255))
+            background = GradientDrawable().apply {
+                setColor(if (primary) Color.rgb(20, 112, 174) else Color.rgb(13, 25, 38))
+                setStroke(dp(1), if (primary) Color.rgb(62, 177, 235) else Color.rgb(40, 110, 150))
+                cornerRadius = dp(17).toFloat()
+            }
+            setOnClickListener { action() }
+        }
+
+    private fun showWelcomeScreen() {
+        pcConnected = false
+        if (!::welcomeView.isInitialized) return
+        topBar.visibility = View.GONE
+        rootLayout.getChildAt(1).visibility = View.GONE
+        rootLayout.getChildAt(2).visibility = View.GONE
+        navBar.visibility = View.GONE
+        welcomeView.visibility = View.VISIBLE
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.statusBars())
+        updateDeviceStatus()
+    }
+
+    private fun hideWelcomeScreen() {
+        if (!::welcomeView.isInitialized) return
+        welcomeView.visibility = View.GONE
+        topBar.visibility = View.VISIBLE
+        rootLayout.getChildAt(1).visibility = View.VISIBLE
+        rootLayout.getChildAt(2).visibility = View.VISIBLE
+        navBar.visibility = View.VISIBLE
+        showPage("home")
+    }
+
+    private fun showManualPairDialog() {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(8), dp(4), 0)
+        }
+        fun field(hint: String, inputType: Int = android.text.InputType.TYPE_CLASS_TEXT): EditText {
+            val edit = EditText(this).apply {
+                this.hint = hint
+                this.inputType = inputType
+                setSingleLine(true)
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.rgb(120, 137, 158))
+            }
+            fields.addView(edit, LinearLayout.LayoutParams(-1, dp(52)))
+            return edit
+        }
+        val hostInput = field("IP-адрес компьютера, например 192.168.0.13")
+        val codeInput = field("Одноразовый код подключения")
+        val pcIdInput = field("ID компьютера из PULSE Desktop")
+        val portInput = field("Порт (8765, если не менялся)", android.text.InputType.TYPE_CLASS_NUMBER).apply { setText("8765") }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Ручное подключение")
+            .setMessage("Введи адрес, код и ID компьютера из окна подключения PULSE Desktop.")
+            .setView(fields)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Подключиться", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val host = hostInput.text.toString().trim().removePrefix("http://").removePrefix("https://").substringBefore("/")
+                val code = codeInput.text.toString().trim()
+                val pcId = pcIdInput.text.toString().trim()
+                val port = portInput.text.toString().trim().toIntOrNull() ?: 8765
+                if (host.isBlank() || code.isBlank() || pcId.isBlank() || port !in 1..65535) {
+                    Toast.makeText(this, "Заполни адрес, код, ID компьютера и проверь порт", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                currentPcId = pcId
+                statusView.text = "Подключаюсь…"
+                executor.execute { pairWithPc(host.substringBeforeLast(":", host), port, code, pcId, "Компьютер") }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showPairingRequired() {
         pcConnected = false
         pcView.text = "Нет выбранного компьютера"
         connectionView.text = "Открой PULSE Desktop на нужном ПК и отсканируй его QR-код. Код одноразовый и действует 2 минуты."
         statusView.text = "Не подключено"
         updateDeviceStatus()
+        showWelcomeScreen()
     }
 
     private fun startScanner() {
@@ -813,6 +989,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 statusView.text = "Подключено"
                 connectionView.text = "Подключение подтверждено: $pcName · $host:$port"
+                hideWelcomeScreen()
                 Toast.makeText(this, "PULSE подключён к $pcName", Toast.LENGTH_LONG).show()
                 refreshSnapshot()
             }
@@ -1009,9 +1186,9 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Телефон отключён от компьютера", Toast.LENGTH_SHORT).show()
     }
 
-    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask) }
-    override fun onPause() { handler.removeCallbacks(pollTask); super.onPause() }
-    override fun onDestroy() { handler.removeCallbacks(pollTask); executor.shutdownNow(); super.onDestroy() }
+    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask) }
+    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); super.onPause() }
+    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
