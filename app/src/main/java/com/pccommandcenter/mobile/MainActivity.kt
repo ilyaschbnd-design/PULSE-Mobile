@@ -25,6 +25,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -95,9 +96,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var componentConfigHolder: LinearLayout
     private var selectedConfigWidget = "cpu"
     private var widgetConfigs = JSONObject()
-    private lateinit var screenView: TextView
-    private lateinit var keepScreenButton: Button
-    private var keepScreenOn = false
+    private lateinit var keepAwakeIndicator: TextView
 
     private val metricTiles = linkedMapOf<String, TextView>()
     private val screenTiles = linkedMapOf<String, TextView>()
@@ -163,9 +162,18 @@ class MainActivity : AppCompatActivity() {
         wifiGroup.addView(wifiStatusView)
         batteryStatusView = TextView(this).apply { text = "🔋  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
+        keepAwakeIndicator = TextView(this).apply {
+            text = "☀"
+            textSize = 17f
+            setTextColor(Color.rgb(72, 190, 255))
+            gravity = Gravity.CENTER
+            contentDescription = "Экран не гаснет"
+            visibility = View.GONE
+        }
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
         deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
         deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(-2, dp(25)))
+        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(dp(26), dp(25)).apply { leftMargin = dp(12) })
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -252,17 +260,6 @@ class MainActivity : AppCompatActivity() {
         orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }, LinearLayout.LayoutParams(0, dp(44), 1f))
         orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }, LinearLayout.LayoutParams(0, dp(44), 1f))
         addPanel(orientationRow)
-        keepScreenOn = prefs.getBoolean("keep_screen_on", false)
-        keepScreenButton = smallButton("Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ") {
-            keepScreenOn = !keepScreenOn
-            prefs.edit().putBoolean("keep_screen_on", keepScreenOn).apply()
-            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            keepScreenButton.text = "Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
-        }
-        if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        addPanel(keepScreenButton)
-
         content = generalSettingsContent
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -278,7 +275,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.6 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.7 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -592,11 +589,15 @@ class MainActivity : AppCompatActivity() {
         pages.forEach { (name, view) -> view.visibility = if (name == key) View.VISIBLE else View.GONE }
         val showDeviceStatus = key == "home" || key == "screen"
         if (::topBar.isInitialized) topBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
+        if (::navBar.isInitialized) navBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
         if (::rootLayout.isInitialized && rootLayout.childCount > 1) rootLayout.getChildAt(1).visibility = if (showDeviceStatus) View.VISIBLE else View.GONE
+        if (::keepAwakeIndicator.isInitialized) keepAwakeIndicator.visibility = if (key == "screen") View.VISIBLE else View.GONE
+        if (key == "screen") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (key == "screen") {
             insets.hide(WindowInsetsCompat.Type.statusBars())
-            insets.systemBarsBehavior = WindowInsetsCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
             insets.show(WindowInsetsCompat.Type.statusBars())
         }
@@ -743,7 +744,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.6"))
+                    .put("app_version", "1.0.7"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -801,7 +802,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.6 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.7 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -899,7 +900,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.6 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.7 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
