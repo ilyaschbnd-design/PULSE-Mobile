@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
                 visibility = View.GONE
             }
             pages[key] = layout
+            pageHost.addView(layout, LinearLayout.LayoutParams(-1, -2))
             return layout
         }
 
