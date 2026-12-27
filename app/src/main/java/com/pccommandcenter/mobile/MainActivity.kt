@@ -564,15 +564,14 @@ class MainActivity : AppCompatActivity() {
                 index++
             } else {
                 val nextId = ids.getOrNull(index + 1)?.takeIf { widgetOption(it, "shape", "square") != "wide" && widgetOption(it, "shape", "square") != "oval" }
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val rowHeight = maxOf(tileHeight(id), nextId?.let { tileHeight(it) } ?: 0)
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val first = screenMetricTile(id, preview)
                 if (preview) previewTiles[id] = first.second else screenTiles[id] = first.second
-                row.addView(first.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { rightMargin = dp(4) })
+                row.addView(first.first, LinearLayout.LayoutParams(0, dp(tileHeight(id)), 1f).apply { rightMargin = dp(4) })
                 if (nextId != null) {
                     val second = screenMetricTile(nextId, preview)
                     if (preview) previewTiles[nextId] = second.second else screenTiles[nextId] = second.second
-                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
+                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(tileHeight(nextId)), 1f).apply { leftMargin = dp(4) })
                     index += 2
                 } else {
                     row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
@@ -618,7 +617,6 @@ class MainActivity : AppCompatActivity() {
         }
         panel.addView(title)
         panel.addView(value)
-        if (preview) value.textSize = 12f
         if (!preview) screenTilePanels.add(panel)
         return panel to value
     }
@@ -639,6 +637,7 @@ class MainActivity : AppCompatActivity() {
             panel.background = rounded(colors.second, if (theme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
         }
         if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
+        if (::componentPreviewHolder.isInitialized) rebuildSettingsPreview()
         window.statusBarColor = colors.first
         window.navigationBarColor = colors.first
         Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "neon" -> "Неон"; "graphite" -> "Графит"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
