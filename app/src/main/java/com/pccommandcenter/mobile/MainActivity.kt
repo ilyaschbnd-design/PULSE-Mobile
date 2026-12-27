@@ -1675,7 +1675,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshThemeTree(view: View) {
         if (view is Button) {
-            view.setTextColor(if (currentTheme == "light" || currentTheme == "white") Color.rgb(24,42,60) else Color.WHITE)
+            view.setTextColor(Color.rgb(205,214,224))
             view.background = rounded(
                 when (currentTheme) {
                     "neon" -> Color.rgb(7,32,38)
@@ -1692,14 +1692,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(0,255,205); "graphite" -> Color.rgb(190,205,220); "retro" -> Color.rgb(215,165,90); "light" -> Color.rgb(28,105,175); "white" -> Color.rgb(35,105,165); else -> Color.rgb(72,190,255) }
+    private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(75,190,170); "graphite" -> Color.rgb(155,170,188); "retro" -> Color.rgb(180,145,100); "light" -> Color.rgb(120,165,195); "white" -> Color.rgb(135,175,205); else -> Color.rgb(100,165,205) }
 
     private fun smallButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         textSize = 11f
         isAllCaps = false
         setTextColor(if (currentTheme == "light" || currentTheme == "white") Color.rgb(24,42,60) else Color.WHITE)
-        background = rounded(when (currentTheme) { "neon" -> Color.rgb(7,32,38); "graphite" -> Color.rgb(40,45,53); "retro" -> Color.rgb(48,37,25); "light", "white" -> Color.rgb(235,241,248); else -> Color.rgb(30,37,48) }, themeAccent())
+        background = rounded(when (currentTheme) { "neon" -> Color.rgb(22,39,44); "graphite" -> Color.rgb(34,40,48); "retro" -> Color.rgb(43,37,30); else -> Color.rgb(29,36,45) }, themeAccent())
         setOnClickListener { action() }
     }
 
