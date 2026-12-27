@@ -712,7 +712,7 @@ class MainActivity : AppCompatActivity() {
             line.forEach { (label, action) -> r.addView(smallButton(label) { sendAction(action) }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }) }
             page3.addView(r, LinearLayout.LayoutParams(-1, dp(74)))
         }
-        page3.addView(TextView(this).apply { text = "СВАЙП ←  НАЗАД К ЧАСАМ"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(0,190,185)) }, LinearLayout.LayoutParams(-1, dp(30)))
+        page3.addView(TextView(this).apply { text = "СВАЙП ←  НАЗАД К ЧАСАМ"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(themeAccent()) }, LinearLayout.LayoutParams(-1, dp(30)))
         listOf(page1, page2, page3).forEach { strip.addView(it, LinearLayout.LayoutParams(width, -1)) }
         templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
         pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
@@ -1410,7 +1410,7 @@ class MainActivity : AppCompatActivity() {
             "gradient" -> Color.rgb(20, 42, 68)
             "matrix" -> Color.rgb(5, 24, 17)
             "amber" -> Color.rgb(38, 27, 10)
-            else -> when (currentTheme) { "light" -> Color.WHITE; "white" -> Color.rgb(250,252,255); "neon" -> Color.rgb(7,25,34); "graphite" -> Color.rgb(35,39,46); "retro" -> Color.rgb(35,29,22); else -> Color.rgb(17,23,32) }
+            else -> when (currentTheme) { "light", "white" -> Color.rgb(29,35,43); "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) }
         }
         val stroke = when (style) {
             "minimal" -> Color.TRANSPARENT
@@ -1458,7 +1458,7 @@ class MainActivity : AppCompatActivity() {
                 "neon" -> Color.rgb(85, 245, 220)
                 "matrix" -> Color.rgb(100, 255, 140)
                 "amber" -> Color.rgb(255, 190, 80)
-                else -> when (currentTheme) { "light", "white" -> Color.rgb(30,115,190); "neon" -> Color.rgb(0,255,210); "graphite" -> Color.rgb(210,220,232); "retro" -> Color.rgb(235,195,120); else -> Color.rgb(72,190,255) }
+                else -> when (currentTheme) { "light", "white" -> Color.rgb(190,205,220); "neon" -> Color.rgb(175,210,205); "graphite" -> Color.rgb(195,205,215); "retro" -> Color.rgb(205,180,145); else -> Color.rgb(185,205,220) }
             })
             setPadding(0, dp(5), 0, 0); maxLines = 2
         }
