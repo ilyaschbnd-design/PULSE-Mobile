@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updateView: TextView
     private lateinit var content: LinearLayout
     private var currentPcId = ""
+    private var pcConnected = false
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         val value = result.contents
@@ -98,8 +99,10 @@ class MainActivity : AppCompatActivity() {
     private val widgetLabels = linkedMapOf(
         "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
         "gpu_temp" to "Температура GPU", "cpu_voltage" to "Напряжение CPU",
-        "gpu_voltage" to "Напряжение GPU", "ram" to "Оперативная память",
-        "network" to "Сеть", "pc" to "Компьютер"
+        "gpu_voltage" to "Напряжение GPU", "cpu_power" to "Мощность CPU",
+        "gpu_power" to "Мощность GPU", "frequency" to "Частота CPU",
+        "ram" to "Оперативная память", "fans" to "Вентиляторы",
+        "network" to "Сеть", "disks" to "Накопители", "pc" to "Компьютер"
     )
     private var selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
     private var currentTheme = "dark"
@@ -469,7 +472,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun screenWidgetName(id: String): String = when (id) {
         "cpu" -> "CPU"; "gpu" -> "GPU"; "cpu_temp" -> "CPU TEMP"; "gpu_temp" -> "GPU TEMP"
-        "cpu_voltage" -> "CPU VOLT"; "gpu_voltage" -> "GPU VOLT"; "ram" -> "RAM"; "network" -> "NETWORK"; else -> "PC"
+        "cpu_voltage" -> "CPU VOLT"; "gpu_voltage" -> "GPU VOLT"; "cpu_power" -> "CPU POWER"; "gpu_power" -> "GPU POWER"
+        "frequency" -> "CPU FREQ"; "ram" -> "RAM"; "fans" -> "FANS"; "network" -> "NETWORK"; "disks" -> "DISKS"; else -> "PC"
     }
 
     private fun rebuildScreenTiles() {
@@ -587,8 +591,7 @@ class MainActivity : AppCompatActivity() {
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         batteryStatusView.text = if (percent >= 0) (if (charging) "⚡🔋 " else "🔋 ") + "$percent%" else "🔋 —%"
-        val connected = prefs.getString("token", "").orEmpty().isNotBlank()
-        pcStatusView.text = if (connected) "💻  ПК: подключён" else "💻  ПК: ожидание"
+        pcStatusView.text = if (pcConnected) "💻  ПК: подключён" else "💻  ПК: ожидание"
         pcStatusView.setTextColor(if (connected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
     }
 
@@ -657,6 +660,7 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun showPairingRequired() {
+        pcConnected = false
         pcView.text = "Нет выбранного компьютера"
         connectionView.text = "Открой PULSE Desktop на нужном ПК и отсканируй его QR-код. Код одноразовый и действует 2 минуты."
         statusView.text = "Не подключено"
@@ -745,6 +749,8 @@ class MainActivity : AppCompatActivity() {
                         prefs.edit().clear().apply()
                         showPairingRequired()
                     } else {
+                        pcConnected = false
+                        updateDeviceStatus()
                         statusView.text = "Нет связи с ПК"
                         connectionView.text = "Компьютер: ${prefs.getString("pc_name", "PULSE")} · ${e.message ?: "Сеть недоступна"}"
                     }
@@ -830,21 +836,27 @@ class MainActivity : AppCompatActivity() {
         val cpuVoltage = display(sensors, "cpu_voltage", " V", "Нет датчика напряжения CPU")
         val gpuTemp = display(gpuData, "temperature", " °C", missingSensor("GPU"))
         val gpuVoltage = display(gpuData, "voltage", " V", "Нет датчика напряжения GPU")
+        val frequencyValue = if (cpuData.has("frequency")) display(cpuData, "frequency", " MHz") else display(cpuData, "frequency_mhz", " MHz")
         val values = mapOf(
             "cpu" to display(cpuData, "usage", "%", "Нет данных"),
             "cpu_temp" to cpuTemp,
             "cpu_voltage" to cpuVoltage,
+            "cpu_power" to display(cpuData, "power", " W"),
+            "frequency" to frequencyValue,
             "gpu" to display(gpuData, "usage", "%", missingSensor("GPU")),
             "gpu_temp" to gpuTemp,
-            "gpu_voltage" to gpuVoltage
+            "gpu_voltage" to gpuVoltage,
+            "gpu_power" to display(gpuData, "power", " W")
         )
         values.forEach { (key, value) -> metricTiles[key]?.text = value; screenTiles[key]?.text = value }
         screenTiles["ram"]?.text = display(memory, "percent", "%")
         screenTiles["network"]?.text = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
-        screenTiles["pc"]?.text = pc.optString("name", "Не подключён")
+        screenTiles["disks"]?.text = if (diskList.length() > 0) diskList.length().toString() + " DRIVES" else "No data"
+        screenTiles["pc"]?.text = pc.optString("name", "Not connected")
         val fans = sensors.optJSONArray("fans") ?: JSONArray()
         val validFans = (0 until fans.length()).mapNotNull { i -> fans.optJSONObject(i) }
             .filter { it.optDouble("rpm", 0.0) > 0.0 }
+        screenTiles["fans"]?.text = if (validFans.isEmpty()) "No RPM sensor" else validFans.map { it.optDouble("rpm", 0.0) }.average().toInt().toString() + " RPM"
         fansView.text = if (validFans.isEmpty()) {
             if (sensors.optBoolean("available", false))
                 "Нет датчика RPM: компьютер не передаёт обороты вентиляторов. Проверь настройки передачи датчиков в PULSE Desktop."
@@ -855,6 +867,7 @@ class MainActivity : AppCompatActivity() {
         updateView.text = "PULSE Mobile 1.0.5 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
+        pcConnected = true
         updateDeviceStatus()
     }
 
@@ -886,6 +899,7 @@ class MainActivity : AppCompatActivity() {
             executor.execute { try { requestJson("http://$host/api/mobile/disconnect", "POST", token, JSONObject()) } catch (_: Exception) {} }
         }
         prefs.edit().clear().apply()
+        pcConnected = false
         showPairingRequired()
         Toast.makeText(this, "Телефон отключён от компьютера", Toast.LENGTH_SHORT).show()
     }
