@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentPageKey == "screen") {
+                    if (isTileArrangeMode) finishTileArrangeMode(false)
                     showPage("home")
                 } else {
                     isEnabled = false
@@ -112,6 +113,8 @@ class MainActivity : AppCompatActivity() {
     private val tabButtons = linkedMapOf<String, LinearLayout>()
     private lateinit var wifiStatusView: TextView
     private lateinit var batteryStatusView: TextView
+    private lateinit var batteryStatusGroup: LinearLayout
+    private lateinit var batteryIconView: BatteryIconView
     private lateinit var pcStatusView: TextView
     private lateinit var screenSettingsContent: LinearLayout
     private lateinit var generalSettingsContent: LinearLayout
@@ -146,6 +149,18 @@ class MainActivity : AppCompatActivity() {
             prefs.getStringSet("screen_widgets", null)
                 ?: setOf("cpu", "gpu", "cpu_temp", "gpu_temp")
         )
+        prefs.getString("screen_widget_order", null)?.let { savedOrder ->
+            try {
+                val ordered = JSONArray(savedOrder)
+                val restored = linkedSetOf<String>()
+                for (i in 0 until ordered.length()) {
+                    val id = ordered.optString(i)
+                    if (selectedWidgets.contains(id)) restored.add(id)
+                }
+                selectedWidgets.filter { it !in restored }.forEach { restored.add(it) }
+                selectedWidgets = restored
+            } catch (_: Exception) { }
+        }
         widgetConfigs = try { JSONObject(prefs.getString("screen_widget_config", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         currentTheme = prefs.getString("theme", "dark") ?: "dark"
         val root = LinearLayout(this).apply {
@@ -199,7 +214,11 @@ class MainActivity : AppCompatActivity() {
         wifiStatusView = TextView(this).apply { text = "Wi-Fi: —"; textSize = 10f; setTextColor(Color.rgb(105, 190, 255)); gravity = Gravity.CENTER_VERTICAL }
         wifiGroup.addView(WifiSignalView(this), LinearLayout.LayoutParams(dp(19), dp(19)).apply { rightMargin = dp(5) })
         wifiGroup.addView(wifiStatusView)
-        batteryStatusView = TextView(this).apply { text = "🔋  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
+        batteryStatusGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        batteryIconView = BatteryIconView(this)
+        batteryStatusGroup.addView(batteryIconView, LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(5) })
+        batteryStatusView = TextView(this).apply { text = "—%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER }
+        batteryStatusGroup.addView(batteryStatusView)
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         keepAwakeIndicator = TextView(this).apply {
             text = "⏻"
@@ -216,10 +235,10 @@ class MainActivity : AppCompatActivity() {
             contentDescription = "Экран не гаснет — режим активен"
             visibility = View.GONE
         }
-        deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
-        deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
-        deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(-2, dp(25)))
-        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(dp(28), dp(28)).apply { leftMargin = dp(10) })
+        deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
+        deviceStatus.addView(batteryStatusGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
+        deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(30), 1f))
+        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(0, dp(30), 1f))
         batteryStatusView.maxLines = 1
         batteryStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
         pcStatusView.maxLines = 1
@@ -229,25 +248,21 @@ class MainActivity : AppCompatActivity() {
             val itemHeight = dp(if (landscape) 34 else 25)
             view.setPadding(dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7), dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7))
             (wifiGroup.layoutParams as LinearLayout.LayoutParams).apply {
-                width = if (landscape) 0 else -2
-                weight = if (landscape) 1f else 0f
-                height = itemHeight
-                rightMargin = dp(if (landscape) 5 else 18)
+                width = 0; weight = 1f; height = itemHeight
             }.also { wifiGroup.layoutParams = it }
-            (batteryStatusView.layoutParams as LinearLayout.LayoutParams).apply {
-                width = if (landscape) 0 else -2
-                weight = if (landscape) 1f else 0f
-                height = itemHeight
-                rightMargin = dp(if (landscape) 5 else 18)
-            }.also { batteryStatusView.layoutParams = it }
+            (batteryStatusGroup.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0; weight = 1f; height = itemHeight
+            }.also { batteryStatusGroup.layoutParams = it }
             (pcStatusView.layoutParams as LinearLayout.LayoutParams).apply {
-                width = if (landscape) 0 else -2
-                weight = if (landscape) 1f else 0f
-                height = itemHeight
+                width = 0; weight = 1f; height = itemHeight
             }.also { pcStatusView.layoutParams = it }
+            (keepAwakeIndicator.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0; weight = 1f; height = itemHeight
+            }.also { keepAwakeIndicator.layoutParams = it }
             wifiGroup.gravity = Gravity.CENTER
             wifiStatusView.gravity = Gravity.CENTER
             batteryStatusView.gravity = Gravity.CENTER
+            batteryStatusGroup.gravity = Gravity.CENTER
             pcStatusView.gravity = Gravity.CENTER
             wifiStatusView.textSize = if (landscape) 9f else 10f
             batteryStatusView.textSize = if (landscape) 10f else 10f
@@ -361,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.12 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.13 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -486,7 +501,13 @@ class MainActivity : AppCompatActivity() {
     private var isTileArrangeMode = false
     private var originalWidgetOrder = linkedSetOf<String>()
     private fun saveWidgetSettings() {
-        prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).putString("screen_widget_config", widgetConfigs.toString()).apply()
+        val order = JSONArray()
+        selectedWidgets.forEach { order.put(it) }
+        prefs.edit()
+            .putStringSet("screen_widgets", selectedWidgets.toSet())
+            .putString("screen_widget_order", order.toString())
+            .putString("screen_widget_config", widgetConfigs.toString())
+            .apply()
     }
 
     private fun widgetConfig(id: String): JSONObject = widgetConfigs.optJSONObject(id) ?: JSONObject()
@@ -869,7 +890,8 @@ class MainActivity : AppCompatActivity() {
         val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-        batteryStatusView.text = if (percent >= 0) (if (charging) "⚡ " else "") + "$percent%" else "—%"
+        batteryIconView.update(percent.coerceAtLeast(0), charging)
+        batteryStatusView.text = if (percent >= 0) "$percent%" else "—%"
         pcStatusView.text = if (pcConnected) "💻  ПК: подключён" else "💻  ПК: ожидание"
         pcStatusView.setTextColor(if (pcConnected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
     }
@@ -1137,7 +1159,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.12"))
+                    .put("app_version", "1.0.13"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -1196,7 +1218,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.12 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.13 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -1351,6 +1373,49 @@ class MainActivity : AppCompatActivity() {
 
 class PulseCaptureActivity : CaptureActivity()
 
+
+
+private class BatteryIconView(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var level = 0
+    private var charging = false
+
+    fun update(value: Int, isCharging: Boolean) {
+        level = value.coerceIn(0, 100)
+        charging = isCharging
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val stroke = 1.6f * density
+        val terminalW = w * .12f
+        val body = android.graphics.RectF(stroke, h * .18f, w - terminalW - stroke, h * .82f)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = stroke
+        paint.color = Color.rgb(135, 165, 190)
+        canvas.drawRoundRect(body, 2f * density, 2f * density, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = if (charging) Color.rgb(70, 220, 170) else Color.rgb(72, 190, 255)
+        val inner = android.graphics.RectF(body.left + stroke * 1.5f, body.top + stroke * 1.5f,
+            body.left + stroke * 1.5f + (body.width() - stroke * 3f) * level / 100f,
+            body.bottom - stroke * 1.5f)
+        if (inner.width() > 0f) canvas.drawRoundRect(inner, density, density, paint)
+        canvas.drawRoundRect(w - terminalW, h * .36f, w - stroke * .35f, h * .64f, density, density, paint)
+        if (charging) {
+            paint.color = Color.WHITE
+            val bolt = Path().apply {
+                moveTo(w * .48f, h * .25f); lineTo(w * .36f, h * .55f)
+                lineTo(w * .49f, h * .55f); lineTo(w * .43f, h * .76f)
+                lineTo(w * .66f, h * .43f); lineTo(w * .53f, h * .43f); close()
+            }
+            canvas.drawPath(bolt, paint)
+        }
+    }
+}
 
 private class WifiSignalView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
