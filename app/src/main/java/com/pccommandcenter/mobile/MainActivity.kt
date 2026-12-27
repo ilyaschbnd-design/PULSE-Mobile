@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
 
     private val metricTiles = linkedMapOf<String, TextView>()
     private val screenTiles = linkedMapOf<String, TextView>()
+    private val screenTileViews = linkedMapOf<String, View>()
     private val previewTiles = linkedMapOf<String, TextView>()
     private val widgetLabels = linkedMapOf(
         "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
@@ -654,6 +655,7 @@ class MainActivity : AppCompatActivity() {
         originalWidgetOrder = LinkedHashSet(selectedWidgets)
         originalWidgetConfigs = JSONObject(widgetConfigs.toString())
         isTileArrangeMode = true
+        configureTileArrangeBar()
         pageScroll.scrollTo(0, 0)
         pageScroll.requestDisallowInterceptTouchEvent(true)
         tileArrangeBar.visibility = View.VISIBLE
@@ -665,6 +667,7 @@ class MainActivity : AppCompatActivity() {
     private fun finishTileArrangeMode(save: Boolean) {
         if (!isTileArrangeMode) return
         if (save) {
+            persistAllTileGeometry()
             saveWidgetSettings()
             Toast.makeText(this, "Расположение и размеры плиток сохранены", Toast.LENGTH_SHORT).show()
         } else {
@@ -674,12 +677,38 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Изменения отменены", Toast.LENGTH_SHORT).show()
         }
         isTileArrangeMode = false
+        configureTileArrangeBar()
         pageScroll.requestDisallowInterceptTouchEvent(false)
         tileArrangeBar.visibility = View.GONE
         rebuildScreenTiles()
         showPage("custom")
         showSettingsSection(true)
         renderComponentSettings()
+    }
+
+    private fun configureTileArrangeBar() {
+        if (!::tileArrangeBar.isInitialized || !::screenWidgetHolder.isInitialized) return
+        val parent = tileArrangeBar.parent as? LinearLayout ?: return
+        parent.removeView(tileArrangeBar)
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (landscape && isTileArrangeMode) {
+            tileArrangeBar.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            tileArrangeBar.setPadding(dp(4), dp(2), dp(4), dp(2))
+            tileArrangeBar.getChildAt(0).layoutParams = LinearLayout.LayoutParams(dp(104), dp(34)).apply { rightMargin = dp(5) }
+            tileArrangeBar.getChildAt(1).layoutParams = LinearLayout.LayoutParams(dp(78), dp(34))
+            parent.addView(tileArrangeBar, 0)
+        } else {
+            tileArrangeBar.gravity = Gravity.CENTER
+            tileArrangeBar.setPadding(0, dp(8), 0, dp(8))
+            tileArrangeBar.getChildAt(0).layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(6) }
+            tileArrangeBar.getChildAt(1).layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f)
+            parent.addView(tileArrangeBar)
+        }
+    }
+
+    private fun persistAllTileGeometry() {
+        if (!::screenWidgetHolder.isInitialized) return
+        selectedWidgets.forEach { id -> screenTileViews[id]?.let { persistTileGeometry(it, id) } }
     }
 
     private fun reorderScreenWidget(sourceId: String, targetId: String) {
@@ -710,6 +739,7 @@ class MainActivity : AppCompatActivity() {
         themePanels.removeAll(screenTilePanels.toSet())
         screenTilePanels.clear()
         screenTiles.clear()
+        screenTileViews.clear()
 
         val ids = selectedWidgets.toList()
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -802,6 +832,7 @@ class MainActivity : AppCompatActivity() {
 
             val tile = screenMetricTile(id, false)
             screenTiles[id] = tile.second
+            screenTileViews[id] = tile.first
             if (isTileArrangeMode) attachTileGestures(tile.first, id)
             screenWidgetHolder.addView(tile.first, FrameLayout.LayoutParams(width, height).apply {
                 leftMargin = x
@@ -832,6 +863,7 @@ class MainActivity : AppCompatActivity() {
                 lp.topMargin = (centerY - lp.height / 2f).toInt()
                     .coerceIn(0, (maxHeight - lp.height).coerceAtLeast(0))
                 tile.layoutParams = lp
+                persistTileGeometry(tile, id)
                 return true
             }
         })
@@ -871,6 +903,7 @@ class MainActivity : AppCompatActivity() {
                             lp.leftMargin = (startLeft + event.rawX - downRawX).toInt().coerceIn(0, maxLeft)
                             lp.topMargin = (startTop + event.rawY - downRawY).toInt().coerceIn(0, maxTop)
                             view.layoutParams = lp
+                            persistTileGeometry(view, id)
                         }
                     }
                     true
@@ -1113,7 +1146,10 @@ class MainActivity : AppCompatActivity() {
         if (::navBar.isInitialized) navBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
         if (::rootLayout.isInitialized && rootLayout.childCount > 1) rootLayout.getChildAt(1).visibility = if (showDeviceStatus) View.VISIBLE else View.GONE
         if (::keepAwakeIndicator.isInitialized) keepAwakeIndicator.visibility = if (key == "screen") View.VISIBLE else View.GONE
-        if (::tileArrangeBar.isInitialized) tileArrangeBar.visibility = if (key == "screen" && isTileArrangeMode) View.VISIBLE else View.GONE
+        if (::tileArrangeBar.isInitialized) {
+            tileArrangeBar.visibility = if (key == "screen" && isTileArrangeMode) View.VISIBLE else View.GONE
+            if (key == "screen" && isTileArrangeMode) configureTileArrangeBar()
+        }
         if (key == "screen") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (key == "screen" && ::chargeAlertView.isInitialized) updateDeviceStatus()
