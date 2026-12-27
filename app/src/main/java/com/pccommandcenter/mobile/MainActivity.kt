@@ -638,6 +638,8 @@ class MainActivity : AppCompatActivity() {
         val music = templatePanel("NOW PLAYING", "МЕДИА УСТРОЙСТВО")
         mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 11f; setTextColor(Color.WHITE); setPadding(0, dp(6), 0, dp(5)) }
         mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 10f; setTextColor(Color.rgb(195,205,220)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        mediaSourceView.setOnClickListener { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
+        mediaSourceView.contentDescription = "Нажми, чтобы разрешить PULSE доступ к активному медиаплееру"
         music.addView(mediaSourceView)
         music.addView(mediaTrackView)
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
