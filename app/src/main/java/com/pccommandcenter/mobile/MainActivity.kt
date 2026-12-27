@@ -677,8 +677,10 @@ class MainActivity : AppCompatActivity() {
             controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(4), dp(8), dp(4), 0) })
         }
         music.addView(controls)
-        header.addView(music, LinearLayout.LayoutParams(0, -1, 1.42f).apply { leftMargin = dp(5) })
-        page1.addView(header, LinearLayout.LayoutParams(-1, 0, 1f))
+        music.setPadding(dp(12), dp(8), dp(12), dp(8))
+        header.addView(music, LinearLayout.LayoutParams(0, dp(166), 1.42f).apply { leftMargin = dp(5) })
+        header.gravity = Gravity.TOP
+        page1.addView(header, LinearLayout.LayoutParams(-1, dp(184)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(4)) }
         val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
@@ -778,12 +780,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun openMediaAccessSettings() {
         if (!isMediaNotificationAccessEnabled()) {
-            Toast.makeText(this, "Android блокирует разрешение для приложения, установленного не из магазина. Открой сведения о PULSE → ⋮ → Разрешить ограниченные настройки. Затем включи доступ к уведомлениям.", Toast.LENGTH_LONG).show()
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            } catch (_: Exception) {
-                try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) { }
-            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Разрешение для плеера")
+                .setMessage("PULSE нужен специальный доступ к уведомлениям, чтобы видеть название трека и управлять музыкой. Нажми «Открыть доступ» и включи PULSE. Если Android покажет «Настройка ограничена», нажми ОК → открой сведения о PULSE → меню ⋮ → «Разрешить ограниченные настройки», затем вернись сюда и включи доступ.")
+                .setNegativeButton("Позже", null)
+                .setNeutralButton("Сведения о PULSE") { _, _ ->
+                    try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+                }
+                .setPositiveButton("Открыть доступ") { _, _ ->
+                    try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    catch (_: Exception) {
+                        try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+                    }
+                }
+                .show()
         } else {
             refreshActiveMediaSession()
             Toast.makeText(this, "Ищу активный медиаплеер…", Toast.LENGTH_SHORT).show()
