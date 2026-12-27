@@ -566,6 +566,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mediaSourceView: TextView
     private lateinit var mediaTrackView: TextView
     private lateinit var weatherView: TextView
+    private val templatePageIndicators = mutableListOf<LinearLayout>()
     private val metricDetails = linkedMapOf<String, TextView>()
     private val metricGraphs = linkedMapOf<String, MiniGraphView>()
     private val metricHistory = linkedMapOf<String, ArrayDeque<Float>>()
