@@ -321,7 +321,7 @@ class MainActivity : AppCompatActivity() {
         hardwareLines += "Процессор: ${cpu.optString("name", "Не определён")}"
         hardwareLines += "Материнская плата: ${listOf(board.optString("manufacturer", ""), board.optString("model", "")).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Не определена" }}"
         hardwareLines += "Видеокарты: " + if (gpuList.length() == 0) "не определены" else (0 until gpuList.length()).mapNotNull { gpuList.optJSONObject(it)?.optString("name") }.joinToString("; ")
-        val ramNames = (0 until ramList.length()).mapNotNull { index -> ramList.optJSONObject(index)?.let { r -> listOf(r.optString("manufacturer", ""), r.optString("part_number", ""), r.optString("speed_mhz", "").let { if (it.isNotBlank()) "$it MHz" else "" }).filter { it.isNotBlank() }.joinToString(" ") } }
+        val ramNames = (0 until ramList.length()).mapNotNull { index -> ramList.optJSONObject(index)?.let { r -> listOf(r.optString("manufacturer", ""), r.optString("part_number", ""), r.optString("capacity_bytes", "").toLongOrNull()?.let { String.format(java.util.Locale.US, "%.1f GB", it / 1024.0 / 1024.0 / 1024.0) } ?: "", r.optString("speed_mhz", "").let { if (it.isNotBlank()) "$it MHz" else "" }).filter { it.isNotBlank() }.joinToString(" ") } }
         hardwareLines += "Модули памяти: " + if (ramNames.isEmpty()) "не определены" else ramNames.joinToString("; ")
         val diskNames = (0 until diskList.length()).mapNotNull { diskList.optJSONObject(it)?.optString("model")?.takeIf { it.isNotBlank() } }
         hardwareLines += "Накопители: " + if (diskNames.isEmpty()) "не определены" else diskNames.joinToString("; ")
