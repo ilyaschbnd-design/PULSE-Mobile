@@ -1163,7 +1163,10 @@ class MainActivity : AppCompatActivity() {
             "retro" -> Triple(Color.rgb(27,23,18), Color.rgb(42,34,25), Color.rgb(215,165,90))
             else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
         }
-        if (::rootLayout.isInitialized) rootLayout.setBackgroundColor(colors.first)
+        if (::rootLayout.isInitialized) {
+            rootLayout.setBackgroundColor(colors.first)
+            refreshThemeTree(rootLayout)
+        }
         if (::topBar.isInitialized) topBar.setBackgroundColor(colors.second)
         if (::navBar.isInitialized) navBar.setBackgroundColor(colors.second)
         if (::deviceStatusPanel.isInitialized) deviceStatusPanel.setBackgroundColor(colors.second)
@@ -1331,6 +1334,25 @@ class MainActivity : AppCompatActivity() {
         letterSpacing = 0.12f
         setTextColor(Color.rgb(148, 160, 178))
         typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun refreshThemeTree(view: View) {
+        if (view is Button) {
+            view.setTextColor(if (currentTheme == "light" || currentTheme == "white") Color.rgb(24,42,60) else Color.WHITE)
+            view.background = rounded(
+                when (currentTheme) {
+                    "neon" -> Color.rgb(7,32,38)
+                    "graphite" -> Color.rgb(40,45,53)
+                    "retro" -> Color.rgb(48,37,25)
+                    "light", "white" -> Color.rgb(235,241,248)
+                    else -> Color.rgb(30,37,48)
+                },
+                themeAccent()
+            )
+        }
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) refreshThemeTree(view.getChildAt(i))
+        }
     }
 
     private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(0,255,205); "graphite" -> Color.rgb(190,205,220); "retro" -> Color.rgb(215,165,90); "light" -> Color.rgb(28,105,175); "white" -> Color.rgb(35,105,165); else -> Color.rgb(72,190,255) }
