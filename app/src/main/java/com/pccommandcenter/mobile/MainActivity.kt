@@ -275,7 +275,7 @@ class MainActivity : AppCompatActivity() {
             val result = JSONObject()
             var connection: HttpURLConnection? = null
             try {
-                connection = URL("https://api.github.com/repos/ilyaschbnd-design/PULSE-Releases/releases/latest").openConnection() as HttpURLConnection
+                connection = URL("https://api.github.com/repos/ilyaschbnd-design/PULSE-Mobile/releases/latest").openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
