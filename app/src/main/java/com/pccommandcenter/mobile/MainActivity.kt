@@ -13,7 +13,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -78,7 +77,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var pageHost: LinearLayout
     private val pages = linkedMapOf<String, LinearLayout>()
-    private val tabButtons = linkedMapOf<String, Button>()
+    private val tabButtons = linkedMapOf<String, LinearLayout>()
     private lateinit var screenView: TextView
     private lateinit var keepScreenButton: Button
     private var keepScreenOn = false
@@ -264,7 +263,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Desktop")))
         })
 
-        val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -278,18 +276,21 @@ class MainActivity : AppCompatActivity() {
         )
         navBar = nav
         tabs.forEach { (key, glyph, label) ->
-            val button = Button(this).apply {
-                text = "$glyph\n$label"; textSize = 9f; minWidth = 0; minimumWidth = 0
-                isAllCaps = false; setPadding(dp(5), 0, dp(5), 0)
-                setTextColor(Color.rgb(155, 166, 182))
-                setBackgroundColor(Color.TRANSPARENT)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { showPage(key) }
             }
-            tabButtons[key] = button
-            nav.addView(button, LinearLayout.LayoutParams(dp(82), dp(58)))
+            val icon = TextView(this).apply { text = glyph; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.rgb(155, 166, 182)) }
+            val caption = TextView(this).apply { text = label; textSize = 8f; gravity = Gravity.CENTER; maxLines = 1; setTextColor(Color.rgb(155, 166, 182)) }
+            item.addView(icon, LinearLayout.LayoutParams(-1, dp(30)))
+            item.addView(caption, LinearLayout.LayoutParams(-1, dp(16)))
+            tabButtons[key] = item
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
-        navScroll.addView(nav)
-        root.addView(navScroll, LinearLayout.LayoutParams(-1, dp(64)))
+        root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
         setContentView(root)
         showPage("home")
         rebuildScreenTiles()
@@ -401,8 +402,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPage(key: String) {
         pages.forEach { (name, view) -> view.visibility = if (name == key) View.VISIBLE else View.GONE }
-        tabButtons.forEach { (name, button) ->
-            button.setTextColor(if (name == key) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
+        tabButtons.forEach { (name, item) ->
+            val color = if (name == key) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182)
+            for (i in 0 until item.childCount) (item.getChildAt(i) as? TextView)?.setTextColor(color)
         }
     }
 
