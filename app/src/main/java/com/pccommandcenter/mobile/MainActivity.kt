@@ -620,6 +620,7 @@ class MainActivity : AppCompatActivity() {
         if (!::templateHost.isInitialized || resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return
         try {
         templateHost.removeAllViews()
+        templatePageIndicators.clear()
         templateMetricViews.clear()
         val width = resources.displayMetrics.widthPixels.coerceAtLeast(dp(320))
         val pager = object : HorizontalScrollView(this) {
@@ -627,6 +628,7 @@ class MainActivity : AppCompatActivity() {
             override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
                 super.onScrollChanged(l, t, oldl, oldt)
                 templatePageIndex = ((l + width / 2) / width).coerceIn(0, 2)
+                updateTemplatePageIndicators()
             }
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 when (event.actionMasked) {
@@ -649,36 +651,35 @@ class MainActivity : AppCompatActivity() {
         templatePager = pager
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pager.addView(strip, FrameLayout.LayoutParams(-2, -1))
-        val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(4)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        val bigTime = TextView(this).apply { textSize = 58f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); text = "00:00" }
+        val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        val bigTime = TextView(this).apply { textSize = 62f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); text = "00:00" }
         val date = TextView(this).apply {
             text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
             textSize = 14f; setTextColor(Color.rgb(160,174,190))
         }
         weatherView = TextView(this).apply {
-            text = "Погода · нажми для геолокации"; textSize = 12f; setTextColor(Color.rgb(160,190,205))
-            setPadding(0, dp(4), 0, 0)
+            text = "Местоположение · определяю…"; textSize = 12f; setTextColor(Color.rgb(160,190,205))
+            maxLines = 2; setPadding(0, dp(5), 0, 0)
             setOnClickListener { requestWeatherLocation(true) }
         }
         timeDate.addView(bigTime); timeDate.addView(date); timeDate.addView(weatherView)
-        header.addView(timeDate, LinearLayout.LayoutParams(0, -1, 1.05f))
-        val music = templatePanel("NOW PLAYING")
-        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 11f; setTextColor(Color.rgb(190,202,215)); setPadding(0, dp(6), 0, dp(5)) }
-        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 10f; setTextColor(Color.rgb(160,174,190)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-        mediaSourceView.setOnClickListener { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
-        mediaSourceView.contentDescription = "Нажми, чтобы разрешить PULSE доступ к активному медиаплееру"
+        header.addView(timeDate, LinearLayout.LayoutParams(0, -1, .82f))
+        val music = templatePanel("СЕЙЧАС ИГРАЕТ")
+        mediaSourceView = TextView(this).apply { text = "Проверяю медиаплеер…"; textSize = 12f; setTextColor(Color.rgb(190,202,215)); setPadding(0, dp(8), 0, dp(6)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 13f; setTextColor(Color.rgb(220,226,235)); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+        mediaSourceView.setOnClickListener { openMediaAccessSettings() }
+        mediaTrackView.setOnClickListener { openMediaAccessSettings() }
         music.addView(mediaSourceView); music.addView(mediaTrackView)
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
-            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(4), dp(8), dp(4), 0) })
         }
         music.addView(controls)
-        header.addView(music, LinearLayout.LayoutParams(0, dp(132), 1f).apply { leftMargin = dp(8) })
-        page1.addView(header, LinearLayout.LayoutParams(-1, dp(148)))
-        page1.addView(buildFixedCalendar(), LinearLayout.LayoutParams(-1, 0, 1f))
-        page1.addView(TextView(this).apply { text = "СВАЙП →"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(125,155,175)) }, LinearLayout.LayoutParams(-1, dp(24)))
+        header.addView(music, LinearLayout.LayoutParams(0, -1, 1.42f).apply { leftMargin = dp(5) })
+        page1.addView(header, LinearLayout.LayoutParams(-1, 0, 1f))
+        page1.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
         page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
