@@ -29,11 +29,11 @@ jobs:
           gradle-version: '8.7'
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
-      - name: Upload PULSE Mobile 1.0.15 APK
+      - name: Upload PULSE Mobile 1.0.16 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.0.15-debug
+          name: PULSE-Mobile-1.0.16-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-# Freeform touch layout, pinch resizing and battery reminder in PULSE Mobile 1.0.15
+# Freeform touch layout, pinch resizing and battery reminder in PULSE Mobile 1.0.16
