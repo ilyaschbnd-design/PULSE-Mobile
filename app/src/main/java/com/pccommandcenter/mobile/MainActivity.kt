@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -98,8 +99,10 @@ class MainActivity : AppCompatActivity() {
     private val themePanels = mutableListOf<View>()
 
     private fun buildInterface() {
-        selectedWidgets = prefs.getStringSet("screen_widgets", null)?.toMutableSet()
-            ?: linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
+        selectedWidgets = LinkedHashSet(
+            prefs.getStringSet("screen_widgets", null)
+                ?: setOf("cpu", "gpu", "cpu_temp", "gpu_temp")
+        )
         currentTheme = prefs.getString("theme", "dark") ?: "dark"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
