@@ -1,4 +1,4 @@
-# PULSE Mobile 1.0.3
+# PULSE Mobile 1.0.4
 
 Native Android companion app for PULSE Desktop. The app no longer uses an embedded browser or external browser to show the PC dashboard.
 
@@ -21,4 +21,4 @@ Pairing is not tied to hardware identifiers, accounts or a fixed IP address. Eac
 
 Run gradle assembleDebug for a debug APK. Signed releases are built by GitHub Actions when the repository signing secrets are configured.
 
-Version: **1.0.3**
+Version: **1.0.4**
