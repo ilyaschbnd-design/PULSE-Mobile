@@ -437,7 +437,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.1.2 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.1.3 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -751,7 +751,7 @@ class MainActivity : AppCompatActivity() {
         val month = today.get(java.util.Calendar.MONTH)
         val todayNumber = today.get(java.util.Calendar.DAY_OF_MONTH)
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(5), dp(8), dp(4)) }
-        val title = java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale("ru")).format(today).replaceFirstChar { it.uppercase() }
+        val title = java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale("ru")).format(today.time).replaceFirstChar { it.uppercase() }
         outer.addView(TextView(this).apply { text = title; textSize = 14f; setTextColor(Color.rgb(195,207,220)); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(-1, dp(27)))
         val weekdays = listOf("ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС")
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1944,7 +1944,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.1.2"))
+                    .put("app_version", "1.1.3"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -2003,7 +2003,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.2 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.3 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -2121,7 +2121,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.1.2 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.1.3 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
