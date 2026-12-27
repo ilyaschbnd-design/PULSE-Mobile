@@ -628,33 +628,30 @@ class MainActivity : AppCompatActivity() {
         val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        val bigTime = TextView(this).apply { textSize = 62f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.WHITE); text = "00:00" }
+        val bigTime = TextView(this).apply { textSize = 58f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.WHITE); text = "00:00" }
         val date = TextView(this).apply {
             text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
-            textSize = 17f; setTextColor(Color.rgb(190, 200, 215))
+            textSize = 15f; setTextColor(Color.rgb(190, 200, 215))
         }
         timeDate.addView(bigTime); timeDate.addView(date)
-        header.addView(timeDate, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply { text = "PULSE\nSYSTEM ONLINE"; gravity = Gravity.END; textSize = 11f; setTextColor(Color.rgb(0, 225, 205)) })
-        page1.addView(header, LinearLayout.LayoutParams(-1, dp(108)))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val calendar = CalendarView(this).apply { setBackgroundColor(Color.rgb(12, 19, 30)); setDate(System.currentTimeMillis(), false, true) }
-        row.addView(calendar, LinearLayout.LayoutParams(0, dp(190), 1.1f).apply { rightMargin = dp(8) })
+        header.addView(timeDate, LinearLayout.LayoutParams(0, -1, 1.05f))
         val music = templatePanel("NOW PLAYING", "МЕДИА УСТРОЙСТВО")
-        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12)) }
-        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 11f; setTextColor(Color.rgb(195,205,220)) }
+        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 11f; setTextColor(Color.WHITE); setPadding(0, dp(6), 0, dp(5)) }
+        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 10f; setTextColor(Color.rgb(195,205,220)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         music.addView(mediaSourceView)
         music.addView(mediaTrackView)
-        music.addView(smallButton("РАЗРЕШИТЬ ДОСТУП К МУЗЫКЕ") {
-            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-        }, LinearLayout.LayoutParams(-1, dp(34)))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
-            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
+            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
         }
         music.addView(controls)
-        row.addView(music, LinearLayout.LayoutParams(0, dp(190), 1f))
-        page1.addView(row, LinearLayout.LayoutParams(-1, dp(198)))
+        header.addView(music, LinearLayout.LayoutParams(0, dp(132), 1f).apply { leftMargin = dp(8) })
+        page1.addView(header, LinearLayout.LayoutParams(-1, dp(140)))
+        val calendar = CalendarView(this).apply {
+            setBackgroundColor(Color.rgb(12, 19, 30))
+            setDate(System.currentTimeMillis(), false, true)
+        }
+        page1.addView(calendar, LinearLayout.LayoutParams(-1, dp(165)))
         page1.addView(TextView(this).apply { text = "СВАЙП →  СИСТЕМНЫЕ ПОКАЗАТЕЛИ"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(0,190,185)) }, LinearLayout.LayoutParams(-1, dp(32)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
