@@ -705,8 +705,8 @@ class MainActivity : AppCompatActivity() {
         page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
         listOf(
             listOf("МИКРОФОН" to "mic_toggle", "БЛОКИРОВКА ПК" to "lock"),
-            listOf("POWERSHELL" to "open_powershell", "НАСТРОЙКИ" to "open_settings"),
-            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute", "ПАНЕЛЬ УПРАВЛЕНИЯ" to "open_control")
+            listOf("POWERSHELL · ADMIN" to "open_powershell", "ПАРАМЕТРЫ WINDOWS" to "open_settings"),
+            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute")
         ).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             line.forEach { (label, action) -> r.addView(smallButton(label) { sendAction(action) }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }) }
