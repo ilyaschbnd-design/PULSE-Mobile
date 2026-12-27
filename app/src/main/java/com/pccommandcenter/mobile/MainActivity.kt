@@ -152,13 +152,6 @@ class MainActivity : AppCompatActivity() {
             "cpu_voltage" to "CPU · Напряжение", "gpu" to "GPU · Загрузка",
             "gpu_temp" to "GPU · Температура", "gpu_voltage" to "GPU · Напряжение"
         ))
-        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
-        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
-        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        pairButtons.addView(smallButton("Отключить") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(pairButtons)
-
         // Вентиляторы.
         content = page("fans")
         addPageHeading("СИСТЕМА ОХЛАЖДЕНИЯ")
@@ -189,6 +182,12 @@ class MainActivity : AppCompatActivity() {
         // Настройки — темы и выбор плиток.
         content = page("custom")
         addPageHeading("НАСТРОЙКИ И КАСТОМИЗАЦИЯ")
+        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
+        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
+        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        pairButtons.addView(smallButton("Отключить") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addPanel(pairButtons)
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит").forEach { (id, label) ->
