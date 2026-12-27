@@ -688,6 +688,7 @@ class MainActivity : AppCompatActivity() {
                 val value = TextView(this@MainActivity).apply { text = "—"; textSize = 29f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(5), 0, 0) }
                 val detail = TextView(this@MainActivity).apply { text = ""; textSize = 10f; setTextColor(Color.rgb(145,160,178)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 val graph = MiniGraphView(this@MainActivity)
+                graph.setSamples(metricHistory[id]?.toList().orEmpty())
                 templateMetricViews[id] = value
                 metricDetails[id] = detail
                 metricGraphs[id] = graph
