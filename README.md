@@ -1,4 +1,4 @@
-# PULSE Mobile 1.0.18
+# PULSE Mobile 1.1.0
 
 Native Android companion app for PULSE Desktop. The app uses a native Android interface.
 
@@ -15,6 +15,8 @@ Native Android companion app for PULSE Desktop. The app uses a native Android in
 - Live CPU/GPU/RAM/storage/network/fan readings and hardware information.
 - My Screen tiles with square, rounded, oval, capsule and wide shapes.
 - Free-form touch layout with improved landscape dragging and two-finger resizing; scrolling is disabled only while arranging tiles.
+- Optional landscape template mode with swipeable clock/calendar, live cyberpunk PC telemetry and Windows quick controls.
+- Media transport controls and active player/source detection through Android notification access.
 - Save or cancel the layout; saved positions and sizes are retained.
 - A dedicated charging reminder with a configurable threshold from 10% to 50% in 5% steps.
 - Tap-to-select dialogs for tile shape, size and data style.
@@ -32,7 +34,7 @@ Pairing uses a one-time QR code and a short-lived pairing code. It does not depe
 
 Run gradle assembleDebug for a debug APK. Signed releases require the repository signing secrets.
 
-Version: **1.0.18**
+Version: **1.1.0**
 
 ## Persistent Android update signing
 Configure repository Actions secrets before distributing update APKs:
