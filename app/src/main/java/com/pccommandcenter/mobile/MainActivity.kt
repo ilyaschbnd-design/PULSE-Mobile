@@ -652,8 +652,8 @@ class MainActivity : AppCompatActivity() {
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pager.addView(strip, FrameLayout.LayoutParams(-2, -1))
         val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(4)) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.START; setPadding(dp(8), dp(4), dp(8), dp(4)) }
         val bigTime = TextView(this).apply { textSize = 62f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); text = "00:00" }
         val date = TextView(this).apply {
             text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
@@ -679,7 +679,6 @@ class MainActivity : AppCompatActivity() {
         music.addView(controls)
         header.addView(music, LinearLayout.LayoutParams(0, -1, 1.42f).apply { leftMargin = dp(5) })
         page1.addView(header, LinearLayout.LayoutParams(-1, 0, 1f))
-        page1.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(4)) }
         val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
@@ -687,7 +686,7 @@ class MainActivity : AppCompatActivity() {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             line.forEach { (id, label) ->
                 val card = templatePanel(label).apply { setPadding(dp(11), dp(8), dp(11), dp(7)) }
-                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 25f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(3), 0, 0) }
+                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 22f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(3), 0, 0) }
                 val detail = TextView(this@MainActivity).apply { text = ""; textSize = 9f; setTextColor(Color.rgb(145,160,178)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 val graph = MiniGraphView(this@MainActivity)
                 graph.setSamples(metricHistory[id]?.toList().orEmpty())
@@ -697,27 +696,31 @@ class MainActivity : AppCompatActivity() {
                 card.addView(value)
                 card.addView(detail)
                 card.addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
-                r.addView(card, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+                r.addView(card, LinearLayout.LayoutParams(0, dp(126), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
-            metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(152)))
+            metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(134)))
         }
         page2.addView(metricGrid, LinearLayout.LayoutParams(-1, 0, 1f))
-        page2.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
 
-        val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(themeAccent()) })
+        val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(5), dp(12), dp(4)) }
         listOf(
             listOf("МИКРОФОН" to "mic_toggle", "БЛОКИРОВКА ПК" to "lock"),
             listOf("POWERSHELL · ADMIN" to "open_powershell", "ПАРАМЕТРЫ WINDOWS" to "open_settings"),
-            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute")
+            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute", " ")
         ).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            line.forEach { (label, action) -> r.addView(smallButton(label) { sendAction(action) }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }) }
-            page3.addView(r, LinearLayout.LayoutParams(-1, dp(74)))
+            line.forEach { (label, action) ->
+                val button = if (action.isBlank()) View(this).apply { isClickable = false } else smallButton(label) { sendAction(action) }
+                r.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(4), dp(3), dp(4), dp(3)) })
+            }
+            page3.addView(r, LinearLayout.LayoutParams(-1, dp(54)))
         }
-        page3.addView(buildTemplatePageIndicator(), LinearLayout.LayoutParams(-1, dp(24)))
         listOf(page1, page2, page3).forEach { strip.addView(it, LinearLayout.LayoutParams(width, -1)) }
-        templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
+        val pagerFrame = FrameLayout(this)
+        pagerFrame.addView(pager, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(30) })
+        val sharedIndicator = buildTemplatePageIndicator()
+        pagerFrame.addView(sharedIndicator, FrameLayout.LayoutParams(-1, dp(26), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        templateHost.addView(pagerFrame, FrameLayout.LayoutParams(-1, -1))
         pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0); updateTemplatePageIndicators() }
         updateTemplateClock(bigTime)
         requestWeatherLocation()
@@ -775,8 +778,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun openMediaAccessSettings() {
         if (!isMediaNotificationAccessEnabled()) {
-            Toast.makeText(this, "Разреши PULSE доступ к уведомлениям и медиаплеерам", Toast.LENGTH_LONG).show()
-            try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) { }
+            Toast.makeText(this, "Android блокирует разрешение для приложения, установленного не из магазина. Открой сведения о PULSE → ⋮ → Разрешить ограниченные настройки. Затем включи доступ к уведомлениям.", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) } catch (_: Exception) { }
+            }
         } else {
             refreshActiveMediaSession()
             Toast.makeText(this, "Ищу активный медиаплеер…", Toast.LENGTH_SHORT).show()
