@@ -382,13 +382,13 @@ class MainActivity : AppCompatActivity() {
         screenTiles.clear()
         val ids = selectedWidgets.toList()
         if (ids.isEmpty()) return
+        val tileSize = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 40) / 2
         ids.chunked(2).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEachIndexed { index, id ->
-                val label = widgetLabels[id] ?: id
-                val tile = metricTile("▣  $label")
+                val tile = screenMetricTile(id)
                 screenTiles[id] = tile.second
-                row.addView(tile.first, LinearLayout.LayoutParams(0, dp(118), 1f).apply {
+                row.addView(tile.first, LinearLayout.LayoutParams(0, dp(tileSize), 1f).apply {
                     if (index == 0) rightMargin = dp(6) else leftMargin = dp(6)
                 })
             }
@@ -396,6 +396,27 @@ class MainActivity : AppCompatActivity() {
             params.bottomMargin = dp(10)
             screenWidgetHolder.addView(row, params)
         }
+    }
+
+    private fun screenMetricTile(id: String): Pair<View, TextView> {
+        val symbols = mapOf("cpu" to "▦", "gpu" to "◈", "cpu_temp" to "♨", "gpu_temp" to "♨", "cpu_voltage" to "ϟ", "gpu_voltage" to "ϟ", "ram" to "▤", "network" to "⌁", "pc" to "▣")
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = rounded(Color.rgb(17, 23, 32), Color.rgb(38, 53, 70))
+            contentDescription = widgetLabels[id] ?: id
+        }
+        val icon = TextView(this).apply { text = symbols[id] ?: "◉"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.rgb(145, 164, 184)) }
+        val value = TextView(this).apply {
+            text = "—"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.rgb(72, 190, 255))
+            setPadding(0, dp(8), 0, 0); maxLines = 2
+        }
+        panel.addView(icon, LinearLayout.LayoutParams(-1, dp(38)))
+        panel.addView(value)
+        themePanels.add(panel)
+        return panel to value
     }
 
     private fun applyTheme(theme: String) {
