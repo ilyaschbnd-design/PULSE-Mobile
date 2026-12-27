@@ -863,6 +863,15 @@ class MainActivity : AppCompatActivity() {
         var startTop = 0
         var hadMultiplePointers = false
         var rebaseNextMove = false
+        val normalBackground = tile.background?.constantState?.newDrawable()?.mutate()
+        val minimalStyle = widgetOption(id, "style", "classic") == "minimal"
+        val shapeRadius = when (widgetOption(id, "shape", "square")) {
+            "oval" -> dp(60).toFloat()
+            "capsule" -> dp(100).toFloat()
+            "rounded" -> dp(26).toFloat()
+            "wide" -> dp(20).toFloat()
+            else -> dp(5).toFloat()
+        }
 
         val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -896,6 +905,14 @@ class MainActivity : AppCompatActivity() {
                     rebaseNextMove = false
                     view.bringToFront()
                     persistAllTileGeometry()
+                    if (minimalStyle) {
+                        view.background = GradientDrawable().apply {
+                            setColor(Color.TRANSPARENT)
+                            setStroke(dp(2), themeAccent())
+                            cornerRadius = shapeRadius
+                        }
+                        view.elevation = dp(8).toFloat()
+                    }
                     pageScroll.requestDisallowInterceptTouchEvent(true)
                     true
                 }
@@ -930,6 +947,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     persistTileGeometry(view, id)
+                    if (minimalStyle) {
+                        view.background = normalBackground
+                        view.elevation = 0f
+                    }
                     pageScroll.requestDisallowInterceptTouchEvent(false)
                     true
                 }
