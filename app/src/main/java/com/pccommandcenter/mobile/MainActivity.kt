@@ -293,10 +293,13 @@ class MainActivity : AppCompatActivity() {
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = object : ScrollView(this) {
-            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
-            override fun onTouchEvent(ev: MotionEvent): Boolean = false
-        }.apply { isFillViewport = true; isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        // Обычная вертикальная прокрутка для всех разделов, включая «О центре».
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isSmoothScrollingEnabled = true
+        }
         pageScroll = scroll
         scroll.addView(pageHost)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -437,7 +440,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.1.5 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.1.7 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -666,18 +669,62 @@ class MainActivity : AppCompatActivity() {
         }
         timeDate.addView(bigTime); timeDate.addView(date); timeDate.addView(weatherView)
         header.addView(timeDate, LinearLayout.LayoutParams(0, -1, .82f))
-        val music = templatePanel("СЕЙЧАС ИГРАЕТ")
-        mediaSourceView = TextView(this).apply { text = "Проверяю медиаплеер…"; textSize = 12f; setTextColor(Color.rgb(190,202,215)); setPadding(0, dp(8), 0, dp(6)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 13f; setTextColor(Color.rgb(220,226,235)); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
-        mediaSourceView.setOnClickListener { openMediaAccessSettings() }
-        mediaTrackView.setOnClickListener { openMediaAccessSettings() }
-        music.addView(mediaSourceView); music.addView(mediaTrackView)
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
-            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(4), dp(8), dp(4), 0) })
+        // Компактная карточка плеера: источник, трек и отдельные круглые кнопки.
+        val music = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(11), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(19, 26, 35))
+                setStroke(dp(1), Color.rgb(48, 69, 88))
+                cornerRadius = dp(20).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
         }
-        music.addView(controls)
-        music.setPadding(dp(12), dp(8), dp(12), dp(8))
+        val playerTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val musicGlyph = TextView(this).apply {
+            text = "♫"; textSize = 17f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(92, 205, 255))
+            background = GradientDrawable().apply { setColor(Color.rgb(18, 48, 67)); cornerRadius = dp(9).toFloat() }
+        }
+        playerTop.addView(musicGlyph, LinearLayout.LayoutParams(dp(30), dp(30)))
+        mediaSourceView = TextView(this).apply {
+            text = "МЕДИАПЛЕЕР · НЕ ПОДКЛЮЧЁН"; textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD; letterSpacing = .06f
+            setTextColor(Color.rgb(115, 195, 225)); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(9), 0, 0, 0)
+        }
+        playerTop.addView(mediaSourceView, LinearLayout.LayoutParams(0, -2, 1f))
+        music.addView(playerTop)
+        mediaTrackView = TextView(this).apply {
+            text = "Включи музыку на телефоне"; textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(235, 240, 247))
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(12), 0, dp(2))
+        }
+        music.addView(mediaTrackView, LinearLayout.LayoutParams(-1, 0, 1f))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("⏮" to "previous", "Ⅱ" to "play_pause", "⏭" to "next").forEachIndexed { index, (glyph, action) ->
+            val control = TextView(this).apply {
+                text = glyph; textSize = if (index == 1) 19f else 16f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 1) Color.rgb(7, 18, 27) else Color.rgb(200, 218, 232))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (index == 1) Color.rgb(95, 205, 245) else Color.rgb(35, 48, 62))
+                    if (index != 1) setStroke(dp(1), Color.rgb(65, 87, 108))
+                }
+                isClickable = true; isFocusable = true
+                setOnClickListener { dispatchMediaCommand(action) }
+            }
+            controls.addView(control, LinearLayout.LayoutParams(dp(if (index == 1) 44 else 38), dp(if (index == 1) 44 else 38)).apply {
+                if (index != 1) setMargins(dp(9), 0, dp(9), 0)
+            })
+        }
+        music.addView(controls, LinearLayout.LayoutParams(-1, dp(46)))
+        music.setOnClickListener { if (!isMediaNotificationAccessEnabled()) openMediaAccessSettings() }
         header.addView(music, LinearLayout.LayoutParams(0, dp(166), 1.42f).apply { leftMargin = dp(5) })
         header.gravity = Gravity.TOP
         page1.addView(header, LinearLayout.LayoutParams(-1, dp(184)))
@@ -2254,7 +2301,7 @@ class MainActivity : AppCompatActivity() {
                     pkg.contains("kion", true) -> "KION МУЗЫКА"
                     pkg.contains("chrome", true) || pkg.contains("browser", true) || pkg.contains("opera", true) || pkg.contains("firefox", true) || pkg.contains("yandex", true) -> "БРАУЗЕР"
                     pkg.isNotBlank() -> pkg.substringAfterLast('.').uppercase(java.util.Locale("ru"))
-                    !isMediaNotificationAccessEnabled() -> "НУЖНО РАЗРЕШЕНИЕ · НАЖМИ СЮДА"
+                    !isMediaNotificationAccessEnabled() -> "НАЖМИ, ЧТОБЫ ПОДКЛЮЧИТЬ ПЛЕЕР"
                     else -> "НЕТ АКТИВНОГО ПЛЕЕРА"
                 }
                 val playing = state == android.media.session.PlaybackState.STATE_PLAYING || state == android.media.session.PlaybackState.STATE_BUFFERING
