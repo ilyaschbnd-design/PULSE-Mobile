@@ -352,6 +352,9 @@ class MainActivity : AppCompatActivity() {
         }
         addPanel(chargeAlertView)
         addScreenWidgetGrid()
+        templateHost = FrameLayout(this).apply { visibility = View.GONE }
+        addPanel(templateHost)
+        buildTemplatePages()
         tileArrangeBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -375,6 +378,12 @@ class MainActivity : AppCompatActivity() {
         addPanel(generalSettingsContent)
 
         content = screenSettingsContent
+        screenMode = prefs.getString("screen_mode", "custom") ?: "custom"
+        addCard("РЕЖИМ МОЕГО ЭКРАНА", "Кастомный — редактируй плитки. Шаблонный — три готовые страницы для альбомного режима.")
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        modeRow.addView(smallButton("КАСТОМНЫЙ") { setScreenMode("custom") }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
+        modeRow.addView(smallButton("ШАБЛОННЫЙ") { setScreenMode("template") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+        addPanel(modeRow)
         addCard("НАСТРОЙКА КОМПОНЕНТОВ", "Открой отдельную вкладку компонента, чтобы настроить его плитку.")
         val componentScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         componentTabsHolder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -543,10 +552,155 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var screenWidgetHolder: FrameLayout
+    private lateinit var templateHost: FrameLayout
+    private lateinit var templatePager: HorizontalScrollView
+    private var screenMode = "custom"
+    private val templateMetricViews = linkedMapOf<String, TextView>()
+    private var templatePageIndex = 0
     private lateinit var tileArrangeBar: LinearLayout
     private var isTileArrangeMode = false
     private var originalWidgetOrder = linkedSetOf<String>()
     private var originalWidgetConfigs = JSONObject()
+    private fun setScreenMode(mode: String) {
+        screenMode = if (mode == "template") "template" else "custom"
+        prefs.edit().putString("screen_mode", screenMode).apply()
+        updateScreenModeVisibility()
+        Toast.makeText(this, if (screenMode == "template") "Шаблонный режим" else "Кастомный режим", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateScreenModeVisibility() {
+        if (!::screenWidgetHolder.isInitialized || !::templateHost.isInitialized) return
+        val template = screenMode == "template"
+        screenWidgetHolder.visibility = if (template) View.GONE else View.VISIBLE
+        templateHost.visibility = if (template) View.VISIBLE else View.GONE
+        tileArrangeBar.visibility = if (!template && isTileArrangeMode && currentPageKey == "screen") View.VISIBLE else View.GONE
+        if (template && resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            templateHost.removeAllViews()
+            templateHost.addView(TextView(this).apply {
+                text = "ШАБЛОННЫЙ РЕЖИМ\n\nПоверни телефон горизонтально"
+                textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.rgb(0, 225, 205))
+            }, FrameLayout.LayoutParams(-1, dp(260)))
+        } else if (template) buildTemplatePages()
+    }
+
+    private fun templatePanel(title: String, subtitle: String = ""): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(12, 19, 30))
+                setStroke(dp(1), Color.rgb(0, 190, 185))
+                cornerRadius = dp(18).toFloat()
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = title; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+                letterSpacing = .16f; setTextColor(Color.rgb(0, 225, 205))
+            })
+            if (subtitle.isNotBlank()) addView(TextView(this@MainActivity).apply {
+                text = subtitle; textSize = 10f; setTextColor(Color.rgb(150, 170, 190))
+            })
+        }
+    }
+
+    private fun buildTemplatePages() {
+        if (!::templateHost.isInitialized || resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return
+        templateHost.removeAllViews()
+        templateMetricViews.clear()
+        val width = resources.displayMetrics.widthPixels.coerceAtLeast(dp(320))
+        val pager = object : HorizontalScrollView(this) {
+            override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+                super.onScrollChanged(l, t, oldl, oldt)
+                templatePageIndex = (l / width).coerceIn(0, 2)
+            }
+        }.apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
+        templatePager = pager
+        val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pager.addView(strip, HorizontalScrollView.LayoutParams(-2, -1))
+        val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        val bigTime = TextView(this).apply { textSize = 62f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.WHITE); text = "00:00" }
+        val date = TextView(this).apply {
+            text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
+            textSize = 17f; setTextColor(Color.rgb(190, 200, 215))
+        }
+        timeDate.addView(bigTime); timeDate.addView(date)
+        header.addView(timeDate, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "PULSE\nSYSTEM ONLINE"; gravity = Gravity.END; textSize = 11f; setTextColor(Color.rgb(0, 225, 205)) })
+        page1.addView(header, LinearLayout.LayoutParams(-1, dp(108)))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val calendar = CalendarView(this).apply { setBackgroundColor(Color.rgb(12, 19, 30)); setDate(System.currentTimeMillis(), false, true) }
+        row.addView(calendar, LinearLayout.LayoutParams(0, dp(190), 1.1f).apply { rightMargin = dp(8) })
+        val music = templatePanel("NOW PLAYING", "МЕДИА УСТРОЙСТВО")
+        music.addView(TextView(this).apply { text = "Источник: системный плеер"; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12)) })
+        music.addView(TextView(this).apply { text = "Предыдущий   Пауза / Пуск   Следующий"; textSize = 11f; setTextColor(Color.rgb(195,205,220)) })
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
+            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
+        }
+        music.addView(controls)
+        row.addView(music, LinearLayout.LayoutParams(0, dp(190), 1f))
+        page1.addView(row, LinearLayout.LayoutParams(-1, dp(198)))
+        page1.addView(TextView(this).apply { text = "СВАЙП →  СИСТЕМНЫЕ ПОКАЗАТЕЛИ"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(0,190,185)) }, LinearLayout.LayoutParams(-1, dp(32)))
+
+        val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
+        val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf(listOf("cpu" to "CPU", "gpu" to "GPU"), listOf("ram" to "ОЗУ", "network" to "СЕТЬ")).forEach { line ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            line.forEach { (id, label) ->
+                val card = templatePanel(label, "LIVE TELEMETRY")
+                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 31f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.WHITE); setPadding(0, dp(8), 0, 0) }
+                templateMetricViews[id] = value
+                card.addView(value)
+                r.addView(card, LinearLayout.LayoutParams(0, dp(116), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+            }
+            metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(126)))
+        }
+        page2.addView(metricGrid)
+        page2.addView(TextView(this).apply { text = "CPU / GPU / MEMORY / NETWORK"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(115,145,165)) }, LinearLayout.LayoutParams(-1, dp(30)))
+
+        val page3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        page3.addView(TextView(this).apply { text = "QUICK CONTROL  /  WINDOWS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
+        listOf(
+            listOf("МИКРОФОН" to "mic_toggle", "БЛОКИРОВКА ПК" to "lock"),
+            listOf("POWERSHELL" to "open_powershell", "НАСТРОЙКИ" to "open_settings"),
+            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute", "ПАНЕЛЬ УПРАВЛЕНИЯ" to "open_control")
+        ).forEach { line ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            line.forEach { (label, action) -> r.addView(smallButton(label) { sendAction(action) }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }) }
+            page3.addView(r, LinearLayout.LayoutParams(-1, dp(74)))
+        }
+        page3.addView(TextView(this).apply { text = "СВАЙП ←  НАЗАД К ЧАСАМ"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(0,190,185)) }, LinearLayout.LayoutParams(-1, dp(30)))
+        listOf(page1, page2, page3).forEach { strip.addView(it, LinearLayout.LayoutParams(width, -1)) }
+        templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
+        pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
+        updateTemplateClock(bigTime)
+    }
+
+    private fun updateTemplateClock(view: TextView) {
+        val task = object : Runnable {
+            override fun run() {
+                if (!view.isAttachedToWindow || screenMode != "template") return
+                view.text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                view.postDelayed(this, 1000)
+            }
+        }
+        view.post(task)
+    }
+
+    private fun dispatchMediaCommand(action: String) {
+        val keyCode = when (action) {
+            "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+            else -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val now = android.os.SystemClock.uptimeMillis()
+        audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0))
+        audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, keyCode, 0))
+    }
+
     private fun saveWidgetSettings() {
         val order = JSONArray()
         selectedWidgets.forEach { order.put(it) }
@@ -1211,7 +1365,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (key == "screen") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (key == "screen" && ::chargeAlertView.isInitialized) updateDeviceStatus()
+        if (key == "screen" && ::chargeAlertView.isInitialized) {
+            updateDeviceStatus()
+            updateScreenModeVisibility()
+        }
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (key == "screen") {
             insets.hide(WindowInsetsCompat.Type.statusBars())
@@ -1630,7 +1787,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.18 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.0 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -1714,6 +1871,7 @@ class MainActivity : AppCompatActivity() {
         )
         values.forEach { (key, value) ->
             metricTiles[key]?.text = value
+            templateMetricViews[key]?.text = value
             screenTiles[key]?.text = value
             previewTiles[key]?.text = value
         }
@@ -1723,6 +1881,7 @@ class MainActivity : AppCompatActivity() {
         val pcValue = pc.optString("name", "Нет подключения")
         listOf("ram" to ramValue, "network" to networkValue, "disks" to disksValue, "pc" to pcValue).forEach { (key, value) ->
             screenTiles[key]?.text = value
+            templateMetricViews[key]?.text = value
             previewTiles[key]?.text = value
         }
         val fans = sensors.optJSONArray("fans") ?: JSONArray()
@@ -1738,7 +1897,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.18 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.1.0 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
