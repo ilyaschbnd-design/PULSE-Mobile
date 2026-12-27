@@ -22,6 +22,7 @@ import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
 import android.view.View
 import android.widget.Button
+import android.widget.CalendarView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ImageView
@@ -623,7 +624,7 @@ class MainActivity : AppCompatActivity() {
         }.apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
         templatePager = pager
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pager.addView(strip, HorizontalScrollView.LayoutParams(-2, -1))
+        pager.addView(strip, FrameLayout.LayoutParams(-2, -1))
         val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -705,7 +706,7 @@ class MainActivity : AppCompatActivity() {
     private fun dispatchMediaCommand(action: String) {
         val controller = PulseMediaNotificationListener.activeController
         if (controller != null) {
-            when (action) { "previous" -> controller.transportControls.skipToPrevious(); "next" -> controller.transportControls.skipToNext(); else -> controller.transportControls.playPause() }
+            when (action) { "previous" -> controller.transportControls.skipToPrevious(); "next" -> controller.transportControls.skipToNext(); else -> if (controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) controller.transportControls.pause() else controller.transportControls.play() }
             return
         }
         val keyCode = when (action) {
