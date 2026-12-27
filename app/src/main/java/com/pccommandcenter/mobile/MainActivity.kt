@@ -1516,6 +1516,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
         if (::componentPreviewHolder.isInitialized) rebuildSettingsPreview()
+        if (::templateHost.isInitialized && screenMode == "template" && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) buildTemplatePages()
         window.statusBarColor = colors.first
         window.navigationBarColor = colors.first
         Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "white" -> "Белая"; "neon" -> "Неон"; "graphite" -> "Графит"; "retro" -> "Ретро"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
