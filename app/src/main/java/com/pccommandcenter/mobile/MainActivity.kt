@@ -743,6 +743,13 @@ class MainActivity : AppCompatActivity() {
 
         val ids = selectedWidgets.toList()
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val orientationKey = if (landscape) "geometry_landscape" else "geometry_portrait"
+        val renderIds = if (isTileArrangeMode && landscape) {
+            ids.sortedBy { id ->
+                val cfg = widgetConfig(id)
+                (cfg.optJSONObject(orientationKey)?.optInt("z", ids.indexOf(id)) ?: ids.indexOf(id))
+            }
+        } else ids
         val columns = if (landscape) 3 else 2
         val canvasWidth = (resources.displayMetrics.widthPixels - dp(28)).coerceAtLeast(dp(180))
 
@@ -792,7 +799,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        ids.forEach { id ->
+        renderIds.forEach { id ->
             val cfg = widgetConfig(id)
             val orientationKey = if (landscape) "geometry_landscape" else "geometry_portrait"
             val savedGeometry = cfg.optJSONObject(orientationKey)
@@ -880,6 +887,7 @@ class MainActivity : AppCompatActivity() {
                     hadMultiplePointers = false
                     rebaseNextMove = false
                     view.bringToFront()
+                    persistAllTileGeometry()
                     pageScroll.requestDisallowInterceptTouchEvent(true)
                     true
                 }
@@ -933,6 +941,7 @@ class MainActivity : AppCompatActivity() {
             put("y", (lp.topMargin.toFloat() / maxY).coerceIn(0f, 1f).toDouble())
             put("wf", (lp.width.toFloat() / canvasWidth).coerceIn(.16f, 1f).toDouble())
             put("hf", (lp.height.toFloat() / canvasHeight).coerceIn(.08f, .8f).toDouble())
+            put("z", screenWidgetHolder.indexOfChild(tile))
         }
         val cfg = widgetConfig(id)
         val orientationKey = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
