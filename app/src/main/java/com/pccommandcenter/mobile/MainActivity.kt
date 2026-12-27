@@ -244,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         pcStatusView.maxLines = 1
         pcStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
         deviceStatus.addOnLayoutChangeListener { view, left, topEdge, right, bottom, _, _, _, _ ->
-            val landscape = (right - left) > (bottom - topEdge)
+            val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             val itemHeight = dp(if (landscape) 34 else 25)
             view.setPadding(dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7), dp(if (landscape) 18 else 10), dp(if (landscape) 8 else 7))
             (wifiGroup.layoutParams as LinearLayout.LayoutParams).apply {
@@ -1430,6 +1430,7 @@ private class WifiSignalView(context: android.content.Context) : View(context) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
+        paint.style = Paint.Style.STROKE
         fun arc(left: Float, startY: Float, controlY: Float, right: Float, endY: Float) {
             val path = Path().apply {
                 moveTo(left, startY)
