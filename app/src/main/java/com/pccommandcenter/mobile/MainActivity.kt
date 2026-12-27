@@ -706,7 +706,7 @@ class MainActivity : AppCompatActivity() {
         listOf(
             listOf("МИКРОФОН" to "mic_toggle", "БЛОКИРОВКА ПК" to "lock"),
             listOf("POWERSHELL · ADMIN" to "open_powershell", "ПАРАМЕТРЫ WINDOWS" to "open_settings"),
-            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute", " ")
+            listOf("ЗВУК ВЫКЛ / ВКЛ" to "mute", " " to "")
         ).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             line.forEach { (label, action) ->
