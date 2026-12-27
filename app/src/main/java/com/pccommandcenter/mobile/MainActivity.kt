@@ -1999,6 +1999,16 @@ class MainActivity : AppCompatActivity() {
             mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
             mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
         }
+        val media = data.optJSONObject("media") ?: JSONObject()
+        if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
+            val active = media.optBoolean("active", false)
+            val playing = media.optBoolean("playing", false)
+            val source = media.optString("source", "PULSE PC")
+            val title = media.optString("title", "").trim()
+            val artist = media.optString("artist", "").trim()
+            mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
+            mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
+        }
         statusView.text = "Не подключено"
         updateDeviceStatus()
         showWelcomeScreen()
