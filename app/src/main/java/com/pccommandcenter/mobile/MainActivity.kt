@@ -1989,26 +1989,6 @@ class MainActivity : AppCompatActivity() {
         pcConnected = false
         pcView.text = "Нет выбранного компьютера"
         connectionView.text = "Открой PULSE Desktop на нужном ПК и отсканируй его QR-код. Код одноразовый и действует 2 минуты."
-        val media = data.optJSONObject("media") ?: JSONObject()
-        if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
-            val active = media.optBoolean("active", false)
-            val playing = media.optBoolean("playing", false)
-            val source = media.optString("source", "PULSE PC")
-            val title = media.optString("title", "").trim()
-            val artist = media.optString("artist", "").trim()
-            mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
-            mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
-        }
-        val media = data.optJSONObject("media") ?: JSONObject()
-        if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
-            val active = media.optBoolean("active", false)
-            val playing = media.optBoolean("playing", false)
-            val source = media.optString("source", "PULSE PC")
-            val title = media.optString("title", "").trim()
-            val artist = media.optString("artist", "").trim()
-            mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
-            mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
-        }
         statusView.text = "Не подключено"
         updateDeviceStatus()
         showWelcomeScreen()
@@ -2143,6 +2123,16 @@ class MainActivity : AppCompatActivity() {
         val gpu = if (gpuList.length() > 0) gpuList.optJSONObject(0) ?: JSONObject() else JSONObject()
         pcView.text = "${pc.optString("name", "Компьютер")}\nОС: ${pc.optString("os", "—")}\nАдрес: ${pc.optString("ip", "—")}:8765"
         connectionView.text = "● Подключено к этому ПК\nID компьютера проверен\nПоследнее обновление: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("ru", "RU")).format(java.util.Date())}"
+        val media = data.optJSONObject("media") ?: JSONObject()
+        if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
+            val active = media.optBoolean("active", false)
+            val playing = media.optBoolean("playing", false)
+            val source = media.optString("source", "PULSE PC")
+            val title = media.optString("title", "").trim()
+            val artist = media.optString("artist", "").trim()
+            mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
+            mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
+        }
 
         val hardwareLines = mutableListOf<String>()
         hardwareLines += "Процессор: ${cpu.optString("name", "Не определён")}"
