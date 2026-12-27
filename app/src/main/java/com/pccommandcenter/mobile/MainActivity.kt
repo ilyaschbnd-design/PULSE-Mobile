@@ -771,7 +771,19 @@ class MainActivity : AppCompatActivity() {
                 .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } }
                 .maxByOrNull { it.time }
             if (location != null) fetchWeather(location)
-            else if (::weatherView.isInitialized) weatherView.text = "Погода · ожидаю координаты телефона"
+            else {
+                if (::weatherView.isInitialized) weatherView.text = "Погода · определяю координаты"
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        try { manager.removeUpdates(this) } catch (_: Exception) { }
+                        fetchWeather(location)
+                    }
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) { }
+                    override fun onProviderEnabled(provider: String) { }
+                    override fun onProviderDisabled(provider: String) { }
+                }
+                manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
+            }
         } catch (_: Exception) {
             if (::weatherView.isInitialized) weatherView.text = "Погода · недоступна"
         }
