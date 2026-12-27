@@ -601,7 +601,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(12, 19, 30))
+                setColor(when (currentTheme) { "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) })
                 setStroke(dp(1), Color.rgb(0, 190, 185))
                 cornerRadius = dp(18).toFloat()
             }
