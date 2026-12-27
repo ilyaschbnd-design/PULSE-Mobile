@@ -244,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
         deviceStatus.addView(batteryStatusGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
         deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(30), 1f))
-        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(-2, dp(22)))
+        deviceStatus.addView(keepAwakeIndicator, LinearLayout.LayoutParams(-2, dp(22)).apply { leftMargin = dp(12) })
         batteryStatusView.maxLines = 1
         batteryStatusView.ellipsize = android.text.TextUtils.TruncateAt.END
         pcStatusView.maxLines = 1
@@ -263,7 +263,7 @@ class MainActivity : AppCompatActivity() {
                 width = 0; weight = 1f; height = itemHeight
             }.also { pcStatusView.layoutParams = it }
             (keepAwakeIndicator.layoutParams as LinearLayout.LayoutParams).apply {
-                width = -2; weight = 0f; height = dp(22)
+                width = -2; weight = 0f; height = dp(22); leftMargin = dp(if (landscape) 6 else 14)
             }.also { keepAwakeIndicator.layoutParams = it }
             wifiGroup.gravity = Gravity.CENTER
             wifiStatusView.gravity = Gravity.CENTER
@@ -273,7 +273,7 @@ class MainActivity : AppCompatActivity() {
             wifiStatusView.textSize = if (landscape) 9f else 10f
             batteryStatusView.textSize = if (landscape) 10f else 10f
             pcStatusView.textSize = if (landscape) 10f else 10f
-            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(-2, dp(22))
+            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(-2, dp(22)).apply { leftMargin = dp(if (landscape) 6 else 14) }
         }
         root.addView(deviceStatus)
 
@@ -710,40 +710,103 @@ class MainActivity : AppCompatActivity() {
         themePanels.removeAll(screenTilePanels.toSet())
         screenTilePanels.clear()
         screenTiles.clear()
+
         val ids = selectedWidgets.toList()
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val canvasWidth = resources.displayMetrics.widthPixels - dp(28)
-        val canvasHeight = if (landscape) {
-            dp((resources.configuration.screenHeightDp - 130).coerceIn(180, 300))
-        } else dp(590)
+        val columns = if (landscape) 3 else 2
+        val canvasWidth = (resources.displayMetrics.widthPixels - dp(28)).coerceAtLeast(dp(180))
+
+        // Build a collision-free default grid. Each orientation has its own saved geometry,
+        // so a 3-column landscape layout cannot be reused as a 2-column portrait layout.
+        val defaultPositions = linkedMapOf<String, Pair<Float, Float>>()
+        var row = 0
+        var column = 0
+        ids.forEach { id ->
+            val shape = widgetOption(id, "shape", "square")
+            val fullRow = shape == "wide" || shape == "capsule" || shape == "oval"
+            if (fullRow && column != 0) {
+                row++
+                column = 0
+            }
+            val x = when {
+                shape == "wide" || shape == "capsule" -> 0f
+                shape == "oval" -> 0.5f
+                columns <= 1 -> 0f
+                else -> column.toFloat() / (columns - 1).toFloat()
+            }
+            defaultPositions[id] = x to row.toFloat()
+            if (fullRow) {
+                row++
+                column = 0
+            } else {
+                column++
+                if (column >= columns) {
+                    row++
+                    column = 0
+                }
+            }
+        }
+
+        val rowCount = (row + if (column > 0) 1 else 0).coerceAtLeast(1)
+        val rowStep = dp(if (landscape) 78 else 126)
+        val canvasHeight = maxOf(dp(if (landscape) 260 else 590), rowCount * rowStep + dp(24))
         screenWidgetHolder.minimumHeight = canvasHeight
         screenWidgetHolder.layoutParams = screenWidgetHolder.layoutParams.apply { height = canvasHeight }
+
         if (ids.isEmpty()) {
-            screenWidgetHolder.addView(TextView(this).apply { text = "Добавь плитки в настройках"; setTextColor(Color.rgb(148,160,178)); gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(100)))
+            screenWidgetHolder.addView(TextView(this).apply {
+                text = "Добавь плитки в настройках"
+                setTextColor(Color.rgb(148,160,178))
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(-1, dp(100)))
             return
         }
-        ids.forEachIndexed { index, id ->
+
+        ids.forEach { id ->
             val cfg = widgetConfig(id)
-            val columns = if (landscape) 3 else 2
+            val orientationKey = if (landscape) "geometry_landscape" else "geometry_portrait"
+            val savedGeometry = cfg.optJSONObject(orientationKey)
+            val legacyMatchesOrientation = cfg.optString("geometry_orientation") == orientationKey
+            val geometry = savedGeometry ?: if (legacyMatchesOrientation) cfg else JSONObject()
+
             val shape = widgetOption(id, "shape", "square")
-            val defaultW = when (shape) { "wide", "capsule" -> .96f; "oval" -> .72f; else -> if (landscape) .30f else .46f }
-            val sizeHeight = when (widgetOption(id, "size", "normal")) { "small" -> .72f; "large" -> 1.28f; else -> 1f }
-            val shapeHeight = when (shape) { "oval" -> .92f; "capsule" -> .64f; else -> 1f }
-            val defaultH = (if (landscape) .28f else .18f) * sizeHeight * shapeHeight
-            val wf = cfg.optDouble("wf", defaultW.toDouble()).toFloat().coerceIn(.16f,1f)
-            val hf = cfg.optDouble("hf", defaultH.toDouble()).toFloat().coerceIn(.08f,.8f)
-            val width = (canvasWidth * wf).toInt().coerceAtLeast(dp(100))
-            val height = (canvasHeight * hf).toInt().coerceAtLeast(dp(65))
-            val xDefault = if (shape == "wide" || shape == "capsule") 0f else (index % columns).toFloat() / columns
-            val yDefault = ((index / columns) * if (landscape) .34f else .22f).coerceAtMost(.78f)
-            val xFrac = cfg.optDouble("x", xDefault.toDouble()).toFloat().coerceIn(0f,1f)
-            val yFrac = cfg.optDouble("y", yDefault.toDouble()).toFloat().coerceIn(0f,1f)
-            val x = ((canvasWidth-width).coerceAtLeast(0)*xFrac).toInt()
-            val y = ((canvasHeight-height).coerceAtLeast(0)*yFrac).toInt()
+            val defaultW = when (shape) {
+                "wide", "capsule" -> .96f
+                "oval" -> .72f
+                else -> if (landscape) .30f else .46f
+            }
+            val sizeHeight = when (widgetOption(id, "size", "normal")) {
+                "small" -> .72f
+                "large" -> 1.28f
+                else -> 1f
+            }
+            val shapeHeight = when (shape) {
+                "oval" -> .92f
+                "capsule" -> .64f
+                else -> 1f
+            }
+            val defaultPixelHeight = dp(if (landscape) 68 else 108) * sizeHeight * shapeHeight
+            val defaultH = (defaultPixelHeight / canvasHeight.toFloat()).coerceIn(.08f, .8f)
+            val wf = geometry.optDouble("wf", defaultW.toDouble()).toFloat().coerceIn(.16f, 1f)
+            val hf = geometry.optDouble("hf", defaultH.toDouble()).toFloat().coerceIn(.08f, .8f)
+            val width = (canvasWidth * wf).toInt().coerceIn(dp(90), canvasWidth)
+            val height = (canvasHeight * hf).toInt().coerceIn(dp(55), canvasHeight)
+
+            val defaultSlot = defaultPositions[id] ?: (0f to 0f)
+            val defaultTop = (defaultSlot.second.toInt() * rowStep).coerceAtMost((canvasHeight - height).coerceAtLeast(0))
+            val defaultLeft = ((canvasWidth - width).coerceAtLeast(0) * defaultSlot.first).toInt()
+            val xFrac = geometry.optDouble("x", if (canvasWidth > width) defaultLeft.toFloat() / (canvasWidth - width) else 0.0).toFloat().coerceIn(0f, 1f)
+            val yFrac = geometry.optDouble("y", if (canvasHeight > height) defaultTop.toFloat() / (canvasHeight - height) else 0.0).toFloat().coerceIn(0f, 1f)
+            val x = ((canvasWidth - width).coerceAtLeast(0) * xFrac).toInt()
+            val y = ((canvasHeight - height).coerceAtLeast(0) * yFrac).toInt()
+
             val tile = screenMetricTile(id, false)
             screenTiles[id] = tile.second
-            if (isTileArrangeMode) attachTileGestures(tile.first,id)
-            screenWidgetHolder.addView(tile.first, FrameLayout.LayoutParams(width,height).apply { leftMargin=x; topMargin=y })
+            if (isTileArrangeMode) attachTileGestures(tile.first, id)
+            screenWidgetHolder.addView(tile.first, FrameLayout.LayoutParams(width, height).apply {
+                leftMargin = x
+                topMargin = y
+            })
         }
     }
 
@@ -826,16 +889,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun persistTileGeometry(tile:View,id:String){
-        val lp=tile.layoutParams as FrameLayout.LayoutParams
-        val maxX=(screenWidgetHolder.width-lp.width).coerceAtLeast(1)
-        val maxY=(screenWidgetHolder.height-lp.height).coerceAtLeast(1)
-        val cfg=widgetConfig(id)
-        cfg.put("x",(lp.leftMargin.toFloat()/maxX).coerceIn(0f,1f).toDouble())
-        cfg.put("y",(lp.topMargin.toFloat()/maxY).coerceIn(0f,1f).toDouble())
-        cfg.put("wf",(lp.width.toFloat()/screenWidgetHolder.width.coerceAtLeast(1)).coerceIn(.16f,1f).toDouble())
-        cfg.put("hf",(lp.height.toFloat()/screenWidgetHolder.height.coerceAtLeast(1)).coerceIn(.08f,.8f).toDouble())
-        widgetConfigs.put(id,cfg)
+    private fun persistTileGeometry(tile: View, id: String) {
+        val lp = tile.layoutParams as FrameLayout.LayoutParams
+        val canvasWidth = screenWidgetHolder.width.coerceAtLeast(dp(100))
+        val canvasHeight = screenWidgetHolder.height.coerceAtLeast(dp(100))
+        val maxX = (canvasWidth - lp.width).coerceAtLeast(1)
+        val maxY = (canvasHeight - lp.height).coerceAtLeast(1)
+        val geometry = JSONObject().apply {
+            put("x", (lp.leftMargin.toFloat() / maxX).coerceIn(0f, 1f).toDouble())
+            put("y", (lp.topMargin.toFloat() / maxY).coerceIn(0f, 1f).toDouble())
+            put("wf", (lp.width.toFloat() / canvasWidth).coerceIn(.16f, 1f).toDouble())
+            put("hf", (lp.height.toFloat() / canvasHeight).coerceIn(.08f, .8f).toDouble())
+        }
+        val cfg = widgetConfig(id)
+        val orientationKey = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            "geometry_landscape"
+        } else "geometry_portrait"
+        cfg.put(orientationKey, geometry)
+        cfg.put("geometry_orientation", orientationKey)
+        // Keep legacy root values for compatibility with older builds.
+        geometry.keys().forEach { key -> cfg.put(key, geometry.optDouble(key)) }
+        widgetConfigs.put(id, cfg)
     }
 
     private fun rebuildSettingsPreview() {
