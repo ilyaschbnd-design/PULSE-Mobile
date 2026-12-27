@@ -695,7 +695,7 @@ class MainActivity : AppCompatActivity() {
                 card.addView(value)
                 card.addView(detail)
                 card.addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
-                r.addView(card, LinearLayout.LayoutParams(0, 0, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+                r.addView(card, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
             metricGrid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
         }
