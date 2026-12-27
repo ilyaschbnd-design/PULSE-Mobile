@@ -114,6 +114,7 @@ class MainActivity : AppCompatActivity() {
 
     private val metricTiles = linkedMapOf<String, TextView>()
     private val screenTiles = linkedMapOf<String, TextView>()
+    private val previewTiles = linkedMapOf<String, TextView>()
     private val widgetLabels = linkedMapOf(
         "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
         "gpu_temp" to "Температура GPU", "cpu_voltage" to "Напряжение CPU",
@@ -178,10 +179,12 @@ class MainActivity : AppCompatActivity() {
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         keepAwakeIndicator = TextView(this).apply {
             text = "☀"
-            textSize = 17f
-            setTextColor(Color.rgb(72, 190, 255))
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0, 235, 255))
+            setShadowLayer(dp(5).toFloat(), 0f, 0f, Color.rgb(0, 155, 255))
             gravity = Gravity.CENTER
-            contentDescription = "Экран не гаснет"
+            contentDescription = "Экран не гаснет — режим активен"
             visibility = View.GONE
         }
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(-2, dp(25)).apply { rightMargin = dp(18) })
@@ -268,12 +271,6 @@ class MainActivity : AppCompatActivity() {
             rebuildScreenTiles()
             Toast.makeText(this, "Настройки экрана сброшены", Toast.LENGTH_SHORT).show()
         })
-        addCard("ОРИЕНТАЦИЯ", "Положение экрана мониторинга.")
-        val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        orientationRow.addView(smallButton("Авто") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(orientationRow)
         content = generalSettingsContent
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -454,10 +451,10 @@ class MainActivity : AppCompatActivity() {
         addConfigChoices(componentConfigHolder, "ФОРМА ПЛИТКИ", listOf("square" to "Квадрат", "round" to "Круг", "oval" to "Овал", "wide" to "Широкая"), widgetOption(id, "shape", "square")) { setWidgetOption(id, "shape", it) }
         addConfigChoices(componentConfigHolder, "РАЗМЕР", listOf("small" to "Маленький", "normal" to "Обычный", "large" to "Крупный"), widgetOption(id, "size", "normal")) { setWidgetOption(id, "size", it) }
         addConfigChoices(componentConfigHolder, "СТИЛЬ ДАННЫХ", listOf("classic" to "Классика", "minimal" to "Минимализм", "neon" to "Неон"), widgetOption(id, "style", "classic")) { setWidgetOption(id, "style", it) }
-        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 150)
+        val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 250)
         val scaleLabel = TextView(this).apply { text = "МАСШТАБ ДАННЫХ · $scale%"; textSize = 10f; setTextColor(Color.rgb(148, 160, 178)) }
         componentConfigHolder.addView(scaleLabel)
-        val seek = SeekBar(this).apply { max = 80; progress = scale - 70; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)) }
+        val seek = SeekBar(this).apply { max = 180; progress = scale - 70; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(72, 190, 255)) }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
@@ -583,7 +580,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun tileHeight(id: String): Int = when (widgetOption(id, "size", "normal")) { "small" -> 108; "large" -> 190; else -> 148 }
+    private fun tileHeight(id: String): Int = when (widgetOption(id, "size", "normal")) { "small" -> 92; "large" -> 184; else -> 136 }
 
     private fun screenMetricTile(id: String, preview: Boolean = false): Pair<View, TextView> {
         val shape = widgetOption(id, "shape", "square")
