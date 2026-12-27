@@ -225,8 +225,8 @@ class MainActivity : AppCompatActivity() {
         batteryStatusGroup.addView(batteryStatusView)
         pcStatusView = TextView(this).apply { text = "💻  ПК: ожидание"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
         keepAwakeIndicator = TextView(this).apply {
-            text = "⏻  ЭКРАН ВКЛ"
-            textSize = 10f
+            text = "⏻ ВСЕГДА"
+            textSize = 8.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(0, 235, 255))
             setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.rgb(0, 155, 255))
@@ -237,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                 setStroke(dp(1), Color.rgb(0, 205, 235))
                 cornerRadius = dp(18).toFloat()
             }
-            contentDescription = "Экран не гаснет — режим активен"
+            contentDescription = "Экран всегда включён — режим активен"
             visibility = View.GONE
         }
         deviceStatus.addView(wifiGroup, LinearLayout.LayoutParams(0, dp(30), 1f))
@@ -546,6 +546,10 @@ class MainActivity : AppCompatActivity() {
     private fun setWidgetOption(id: String, key: String, value: String) {
         val config = widgetConfig(id)
         config.put(key, value)
+        if (key == "shape" || key == "size") {
+            config.remove("wf")
+            config.remove("hf")
+        }
         widgetConfigs.put(id, config)
         saveWidgetSettings()
         rebuildScreenTiles()
@@ -709,7 +713,9 @@ class MainActivity : AppCompatActivity() {
             val columns = if (landscape) 3 else 2
             val shape = widgetOption(id, "shape", "square")
             val defaultW = when (shape) { "wide", "capsule" -> .96f; "oval" -> .72f; else -> if (landscape) .30f else .46f }
-            val defaultH = when (widgetOption(id, "size", "normal")) { "small" -> if (landscape) .20f else .13f; "large" -> if (landscape) .36f else .23f; else -> if (landscape) .28f else .18f }
+            val sizeHeight = when (widgetOption(id, "size", "normal")) { "small" -> .72f; "large" -> 1.28f; else -> 1f }
+            val shapeHeight = when (shape) { "oval" -> .92f; "capsule" -> .64f; else -> 1f }
+            val defaultH = (if (landscape) .28f else .18f) * sizeHeight * shapeHeight
             val wf = cfg.optDouble("wf", defaultW.toDouble()).toFloat().coerceIn(.16f,1f)
             val hf = cfg.optDouble("hf", defaultH.toDouble()).toFloat().coerceIn(.08f,.8f)
             val width = (canvasWidth * wf).toInt().coerceAtLeast(dp(100))
@@ -797,7 +803,11 @@ class MainActivity : AppCompatActivity() {
                 val tile = screenMetricTile(id, preview)
                 if (preview) previewTiles[id] = tile.second else screenTiles[id] = tile.second
                 val height = tileHeight(id)
-                val targetHeight = if (shape == "oval" || shape == "capsule") minOf(height, 104) else height
+                val targetHeight = when (shape) {
+                    "oval" -> (height * 0.82f).toInt()
+                    "capsule" -> (height * 0.58f).toInt()
+                    else -> height
+                }
                 holder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(targetHeight)).apply { bottomMargin = dp(8) })
                 index++
             } else {
@@ -962,6 +972,7 @@ class MainActivity : AppCompatActivity() {
         if (::tileArrangeBar.isInitialized) tileArrangeBar.visibility = if (key == "screen" && isTileArrangeMode) View.VISIBLE else View.GONE
         if (key == "screen") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (key == "screen" && ::chargeAlertView.isInitialized) updateDeviceStatus()
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (key == "screen") {
             insets.hide(WindowInsetsCompat.Type.statusBars())
