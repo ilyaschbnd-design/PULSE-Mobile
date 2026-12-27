@@ -651,33 +651,33 @@ class MainActivity : AppCompatActivity() {
         val page1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        val bigTime = TextView(this).apply { textSize = 58f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.WHITE); text = "00:00" }
+        val bigTime = TextView(this).apply { textSize = 58f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); text = "00:00" }
         val date = TextView(this).apply {
             text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
-            textSize = 15f; setTextColor(Color.rgb(190, 200, 215))
+            textSize = 14f; setTextColor(Color.rgb(160,174,190))
         }
-        timeDate.addView(bigTime); timeDate.addView(date)
+        weatherView = TextView(this).apply {
+            text = "Погода · нажми для геолокации"; textSize = 12f; setTextColor(Color.rgb(160,190,205))
+            setPadding(0, dp(4), 0, 0)
+            setOnClickListener { requestWeatherLocation(true) }
+        }
+        timeDate.addView(bigTime); timeDate.addView(date); timeDate.addView(weatherView)
         header.addView(timeDate, LinearLayout.LayoutParams(0, -1, 1.05f))
-        val music = templatePanel("NOW PLAYING", "МЕДИА УСТРОЙСТВО")
-        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 11f; setTextColor(Color.WHITE); setPadding(0, dp(6), 0, dp(5)) }
-        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 10f; setTextColor(Color.rgb(195,205,220)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val music = templatePanel("NOW PLAYING")
+        mediaSourceView = TextView(this).apply { text = "Источник: ожидаю плеер"; textSize = 11f; setTextColor(Color.rgb(190,202,215)); setPadding(0, dp(6), 0, dp(5)) }
+        mediaTrackView = TextView(this).apply { text = "Нет активного воспроизведения"; textSize = 10f; setTextColor(Color.rgb(160,174,190)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         mediaSourceView.setOnClickListener { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
         mediaSourceView.contentDescription = "Нажми, чтобы разрешить PULSE доступ к активному медиаплееру"
-        music.addView(mediaSourceView)
-        music.addView(mediaTrackView)
+        music.addView(mediaSourceView); music.addView(mediaTrackView)
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("⏮" to "previous", "▶ / ❚❚" to "play_pause", "⏭" to "next").forEach { (label, action) ->
-            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+            controls.addView(smallButton(label) { dispatchMediaCommand(action) }, LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
         }
         music.addView(controls)
         header.addView(music, LinearLayout.LayoutParams(0, dp(132), 1f).apply { leftMargin = dp(8) })
-        page1.addView(header, LinearLayout.LayoutParams(-1, dp(140)))
-        val calendar = CalendarView(this).apply {
-            setBackgroundColor(Color.rgb(12, 19, 30))
-            setDate(System.currentTimeMillis(), false, true)
-        }
-        page1.addView(calendar, LinearLayout.LayoutParams(-1, dp(165)))
-        page1.addView(TextView(this).apply { text = "СВАЙП →  СИСТЕМНЫЕ ПОКАЗАТЕЛИ"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(0,190,185)) }, LinearLayout.LayoutParams(-1, dp(32)))
+        page1.addView(header, LinearLayout.LayoutParams(-1, dp(148)))
+        page1.addView(buildFixedCalendar(), LinearLayout.LayoutParams(-1, 0, 1f))
+        page1.addView(TextView(this).apply { text = "СВАЙП →"; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(125,155,175)) }, LinearLayout.LayoutParams(-1, dp(24)))
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
         page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
@@ -712,6 +712,105 @@ class MainActivity : AppCompatActivity() {
         templateHost.addView(pager, FrameLayout.LayoutParams(-1, -1))
         pager.post { pager.scrollTo(templatePageIndex.coerceIn(0,2) * width, 0) }
         updateTemplateClock(bigTime)
+    }
+
+    private fun buildFixedCalendar(): View {
+        val today = java.util.Calendar.getInstance()
+        val year = today.get(java.util.Calendar.YEAR)
+        val month = today.get(java.util.Calendar.MONTH)
+        val todayNumber = today.get(java.util.Calendar.DAY_OF_MONTH)
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(5), dp(8), dp(4)) }
+        val title = java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale("ru")).format(today).replaceFirstChar { it.uppercase() }
+        outer.addView(TextView(this).apply { text = title; textSize = 14f; setTextColor(Color.rgb(195,207,220)); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(-1, dp(27)))
+        val weekdays = listOf("ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС")
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        weekdays.forEach { label -> head.addView(TextView(this).apply { text = label; gravity = Gravity.CENTER; textSize = 10f; setTextColor(Color.rgb(115,132,150)) }, LinearLayout.LayoutParams(0, dp(22), 1f)) }
+        outer.addView(head)
+        val cal = java.util.Calendar.getInstance().apply { set(year, month, 1) }
+        val offset = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+        val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val rows = (offset + days + 6) / 7
+        var day = 1
+        repeat(rows) { rowIndex ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            repeat(7) { col ->
+                val slot = rowIndex * 7 + col
+                if (slot < offset || day > days) row.addView(View(this), LinearLayout.LayoutParams(0, -1, 1f))
+                else {
+                    val number = day++
+                    val cell = TextView(this).apply {
+                        text = number.toString(); gravity = Gravity.CENTER; textSize = 14f
+                        setTextColor(if (number == todayNumber) Color.WHITE else Color.rgb(160,174,190))
+                        if (number == todayNumber) background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(47,93,111)); setStroke(dp(1), Color.rgb(91,150,166)) }
+                    }
+                    row.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+                }
+            }
+            outer.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        return outer
+    }
+
+    private fun requestWeatherLocation(force: Boolean = false) {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 741)
+            if (::weatherView.isInitialized) weatherView.text = "Погода · разреши геолокацию"
+            return
+        }
+        try {
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } }
+                .maxByOrNull { it.time }
+            if (location != null) fetchWeather(location)
+            else if (::weatherView.isInitialized) weatherView.text = "Погода · ожидаю координаты телефона"
+        } catch (_: Exception) {
+            if (::weatherView.isInitialized) weatherView.text = "Погода · недоступна"
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 741 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) requestWeatherLocation(true)
+        else if (requestCode == 741 && ::weatherView.isInitialized) weatherView.text = "Погода · геолокация отключена"
+    }
+
+    private fun fetchWeather(location: Location) {
+        executor.execute {
+            try {
+                val url = URL("https://api.open-meteo.com/v1/forecast?latitude=" + location.latitude + "&longitude=" + location.longitude + "&current=temperature_2m,apparent_temperature,weather_code&timezone=auto")
+                val connection = url.openConnection() as HttpURLConnection
+                connection.connectTimeout = 7000
+                connection.readTimeout = 7000
+                val result = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                connection.disconnect()
+                val current = result.optJSONObject("current") ?: JSONObject()
+                val temp = current.optDouble("temperature_2m", Double.NaN)
+                val feel = current.optDouble("apparent_temperature", Double.NaN)
+                val code = current.optInt("weather_code", -1)
+                val condition = when (code) {
+                    0 -> "ясно"
+                    1, 2 -> "переменная облачность"
+                    3 -> "облачно"
+                    45, 48 -> "туман"
+                    in 51..67 -> "дождь"
+                    in 71..77 -> "снег"
+                    in 80..82 -> "ливень"
+                    in 85..86 -> "снегопад"
+                    in 95..99 -> "гроза"
+                    else -> "погода"
+                }
+                runOnUiThread {
+                    if (::weatherView.isInitialized) weatherView.text =
+                        if (temp.isNaN()) "Погода · нет данных"
+                        else String.format(java.util.Locale("ru"), "%.0f° · %s · ощущается %.0f°", temp, condition, feel)
+                }
+            } catch (_: Exception) {
+                runOnUiThread { if (::weatherView.isInitialized) weatherView.text = "Погода · нет соединения" }
+            }
+        }
     }
 
     private fun updateTemplateClock(view: TextView) {
