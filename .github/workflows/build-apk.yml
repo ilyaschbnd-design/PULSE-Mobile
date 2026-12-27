@@ -39,7 +39,7 @@ jobs:
         env:
           PULSE_KEYSTORE_FILE: ${{ runner.temp }}/pulse-release.jks
           PULSE_KEYSTORE_PASSWORD: ${{ secrets.PULSE_KEYSTORE_PASSWORD }}
-          PULSE_KEY_PASSWORD: ${{ secrets.PULSE_KEY_PASSWORD }}
+          PULSE_KEY_PASSWORD: ${{ secrets.PULSE_KEY_PASSWORD || secrets.PULSE_KEYSTORE_PASSWORD }}
           PULSE_KEY_ALIAS: ${{ secrets.PULSE_KEY_ALIAS || 'pulse' }}
         run: gradle assembleRelease
 
