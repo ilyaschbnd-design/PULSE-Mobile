@@ -944,15 +944,25 @@ class MainActivity : AppCompatActivity() {
             "gpu_voltage" to gpuVoltage,
             "gpu_power" to display(gpuData, "power", " W")
         )
-        values.forEach { (key, value) -> metricTiles[key]?.text = value; screenTiles[key]?.text = value }
-        screenTiles["ram"]?.text = display(memory, "percent", "%")
-        screenTiles["network"]?.text = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
-        screenTiles["disks"]?.text = if (diskList.length() > 0) diskList.length().toString() + " DRIVES" else "No data"
-        screenTiles["pc"]?.text = pc.optString("name", "Not connected")
+        values.forEach { (key, value) ->
+            metricTiles[key]?.text = value
+            screenTiles[key]?.text = value
+            previewTiles[key]?.text = value
+        }
+        val ramValue = display(memory, "percent", "%")
+        val networkValue = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
+        val disksValue = if (diskList.length() > 0) diskList.length().toString() + " DRIVES" else "Нет данных"
+        val pcValue = pc.optString("name", "Нет подключения")
+        listOf("ram" to ramValue, "network" to networkValue, "disks" to disksValue, "pc" to pcValue).forEach { (key, value) ->
+            screenTiles[key]?.text = value
+            previewTiles[key]?.text = value
+        }
         val fans = sensors.optJSONArray("fans") ?: JSONArray()
         val validFans = (0 until fans.length()).mapNotNull { i -> fans.optJSONObject(i) }
             .filter { it.optDouble("rpm", 0.0) > 0.0 }
-        screenTiles["fans"]?.text = if (validFans.isEmpty()) "No RPM sensor" else validFans.map { it.optDouble("rpm", 0.0) }.average().toInt().toString() + " RPM"
+        val fanValue = if (validFans.isEmpty()) "Нет датчика RPM" else validFans.map { it.optDouble("rpm", 0.0) }.average().toInt().toString() + " RPM"
+        screenTiles["fans"]?.text = fanValue
+        previewTiles["fans"]?.text = fanValue
         fansView.text = if (validFans.isEmpty()) {
             if (sensors.optBoolean("available", false))
                 "Нет датчика RPM: компьютер не передаёт обороты вентиляторов. Проверь настройки передачи датчиков в PULSE Desktop."
