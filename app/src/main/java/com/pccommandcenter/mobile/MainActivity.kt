@@ -23,6 +23,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var content: LinearLayout
     private var currentPcId = ""
     private var pcConnected = false
+    private var currentPageKey = "home"
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         val value = result.contents
@@ -74,6 +76,17 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.rgb(8, 10, 14)
         window.navigationBarColor = Color.rgb(8, 10, 14)
         buildInterface()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentPageKey == "screen") {
+                    showPage("home")
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
         val savedToken = prefs.getString("token", "").orEmpty()
         val savedHost = prefs.getString("host", "").orEmpty()
         if (savedToken.isNotBlank() && savedHost.isNotBlank()) {
@@ -275,7 +288,7 @@ class MainActivity : AppCompatActivity() {
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.7 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.8 · Нативное приложение Android")
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
@@ -586,6 +599,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPage(key: String) {
+        currentPageKey = key
         pages.forEach { (name, view) -> view.visibility = if (name == key) View.VISIBLE else View.GONE }
         val showDeviceStatus = key == "home" || key == "screen"
         if (::topBar.isInitialized) topBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
@@ -744,7 +758,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.7"))
+                    .put("app_version", "1.0.8"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -802,7 +816,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.7 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.0.8 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -900,7 +914,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.7 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.8 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
