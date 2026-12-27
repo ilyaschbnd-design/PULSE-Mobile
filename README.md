@@ -1,4 +1,4 @@
-# PULSE Mobile 1.0.4
+# PULSE Mobile 1.0.5
 
 Native Android companion app for PULSE Desktop. The app no longer uses an embedded browser or external browser to show the PC dashboard.
 
@@ -21,4 +21,14 @@ Pairing is not tied to hardware identifiers, accounts or a fixed IP address. Eac
 
 Run gradle assembleDebug for a debug APK. Signed releases are built by GitHub Actions when the repository signing secrets are configured.
 
-Version: **1.0.4**
+Version: **1.0.5**
+
+
+## Persistent Android update signing
+Configure repository Actions secrets before distributing update APKs:
+- `PULSE_KEYSTORE_BASE64` — Base64 of the permanent `.jks` signing keystore.
+- `PULSE_KEYSTORE_PASSWORD` — keystore password.
+- `PULSE_KEY_ALIAS` — key alias (default `pulse`).
+- `PULSE_KEY_PASSWORD` — key password (may match the keystore password).
+
+Keep the same keystore for every future release. Do not commit the keystore or passwords to this repository. A debug APK from a temporary CI runner is not suitable for in-place upgrades.
