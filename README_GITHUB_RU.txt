@@ -1,16 +1,11 @@
-СБОРКА APK ЧЕРЕЗ GITHUB ACTIONS (БЕЗ ANDROID STUDIO)
+PULSE MOBILE 1.0.0 — GITHUB ACTIONS
 
-1. Распакуй ZIP на компьютере.
-2. Открой свой GitHub-репозиторий в браузере.
-3. Нажми Add file -> Upload files.
-4. Открой распакованную папку PC_Command_Center_Android и выдели ВСЁ ЕЁ СОДЕРЖИМОЕ,
-   включая скрытую папку .github. Загружай файлы и папки, а не сам ZIP и не внешнюю папку.
-5. Перетащи выбранное содержимое на страницу Upload files и нажми Commit changes.
-6. Открой вкладку Actions. Должен появиться workflow "Build Android APK".
-7. Если сборка не стартовала автоматически: Actions -> Build Android APK -> Run workflow.
-8. Дождись зелёной галочки у запуска, открой его и найди блок Artifacts.
-9. Скачай PC-Command-Center-debug-APK.zip и распакуй. Внутри будет app-debug.apk.
-10. Перенеси APK на телефон и установи. Android может попросить разрешить установку из этого источника.
+Сборка APK выполняется workflow Build PULSE Android APK.
+При отсутствии signing secrets собирается debug APK для проверки.
+Для публикации подписанного релиза добавьте secrets:
+- PULSE_KEYSTORE_BASE64
+- PULSE_KEYSTORE_PASSWORD
+- PULSE_KEY_PASSWORD (если отличается от пароля хранилища)
+- PULSE_KEY_ALIAS (необязательно, по умолчанию pulse)
 
-ВАЖНО: это debug APK для личной установки и тестирования. Сборка может выявить ошибки,
-которые нужно будет исправить. Не публикуй APK и не открывай порт панели в интернет.
+Не загружайте keystore и пароли в Git. Релиз запускается через workflow Publish PULSE Android Release.
