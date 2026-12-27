@@ -1,6 +1,7 @@
 package com.pccommandcenter.mobile
 
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.Canvas
@@ -244,11 +245,14 @@ class MainActivity : AppCompatActivity() {
                 weight = if (landscape) 1f else 0f
                 height = itemHeight
             }.also { pcStatusView.layoutParams = it }
-            wifiGroup.gravity = if (landscape) Gravity.CENTER else Gravity.CENTER_VERTICAL
+            wifiGroup.gravity = Gravity.CENTER
+            wifiStatusView.gravity = Gravity.CENTER
+            batteryStatusView.gravity = Gravity.CENTER
+            pcStatusView.gravity = Gravity.CENTER
             wifiStatusView.textSize = if (landscape) 9f else 10f
             batteryStatusView.textSize = if (landscape) 10f else 10f
             pcStatusView.textSize = if (landscape) 10f else 10f
-            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { leftMargin = dp(if (landscape) 8 else 10) }
+            keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { leftMargin = dp(if (landscape) 4 else 6) }
         }
         root.addView(deviceStatus)
 
@@ -299,6 +303,15 @@ class MainActivity : AppCompatActivity() {
         // Мой экран — только плитки мониторинга.
         content = page("screen")
         addScreenWidgetGrid()
+        tileArrangeBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+            visibility = View.GONE
+        }
+        tileArrangeBar.addView(smallButton("Сохранить") { finishTileArrangeMode(true) }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(6) })
+        tileArrangeBar.addView(smallButton("Отмена") { finishTileArrangeMode(false) }, LinearLayout.LayoutParams(0, dp(50), 1f))
+        addPanel(tileArrangeBar)
 
         // Настройки разделены на два внутренних экрана.
         content = page("custom")
@@ -321,6 +334,7 @@ class MainActivity : AppCompatActivity() {
         componentConfigHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         addPanel(componentConfigHolder)
         renderComponentSettings()
+        addPanel(smallButton("Передвижение плиток") { startTileArrangeMode() })
         addPanel(smallButton("Сбросить экран") {
             selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
             widgetConfigs = JSONObject()
@@ -332,11 +346,13 @@ class MainActivity : AppCompatActivity() {
         })
         content = generalSettingsContent
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
+        val themeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит").forEach { (id, label) ->
-            themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит", "white" to "Белая", "retro" to "Ретро").forEach { (id, label) ->
+            themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(dp(112), dp(44)).apply { rightMargin = dp(5) })
         }
-        addPanel(themeRow)
+        themeScroll.addView(themeRow)
+        addPanel(themeScroll)
         val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -466,6 +482,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var screenWidgetHolder: LinearLayout
+    private lateinit var tileArrangeBar: LinearLayout
+    private var isTileArrangeMode = false
+    private var originalWidgetOrder = linkedSetOf<String>()
     private fun saveWidgetSettings() {
         prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).putString("screen_widget_config", widgetConfigs.toString()).apply()
     }
@@ -510,9 +529,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
         componentConfigHolder.addView(enabled, LinearLayout.LayoutParams(-1, dp(44)))
-        addConfigChoices(componentConfigHolder, "ФОРМА ПЛИТКИ", listOf("square" to "Квадрат", "round" to "Круг", "oval" to "Овал", "wide" to "Широкая"), widgetOption(id, "shape", "square")) { setWidgetOption(id, "shape", it) }
+        addConfigChoices(componentConfigHolder, "ФОРМА ПЛИТКИ", listOf(
+            "square" to "Квадрат", "rounded" to "Скруглённая", "oval" to "Овал",
+            "capsule" to "Капсула", "wide" to "Широкая"
+        ), widgetOption(id, "shape", "square")) { setWidgetOption(id, "shape", it) }
         addConfigChoices(componentConfigHolder, "РАЗМЕР", listOf("small" to "Маленький", "normal" to "Обычный", "large" to "Крупный"), widgetOption(id, "size", "normal")) { setWidgetOption(id, "size", it) }
-        addConfigChoices(componentConfigHolder, "СТИЛЬ ДАННЫХ", listOf("classic" to "Классика", "minimal" to "Минимализм", "neon" to "Неон"), widgetOption(id, "style", "classic")) { setWidgetOption(id, "style", it) }
+        addConfigChoices(componentConfigHolder, "СТИЛЬ ДАННЫХ", listOf(
+            "classic" to "Классика", "minimal" to "Минимализм", "neon" to "Неон",
+            "glass" to "Стекло", "gradient" to "Градиент", "outline" to "Контур", "matrix" to "Matrix", "amber" to "Amber"
+        ), widgetOption(id, "style", "classic")) { setWidgetOption(id, "style", it) }
         val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 250)
         val scaleLabel = TextView(this).apply { text = "МАСШТАБ ДАННЫХ · $scale%"; textSize = 10f; setTextColor(Color.rgb(148, 160, 178)) }
         componentConfigHolder.addView(scaleLabel)
@@ -531,17 +556,6 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(bar: SeekBar?) { setWidgetOption(id, "scale", (bar?.progress?.plus(70) ?: 100).toString()) }
         })
         componentConfigHolder.addView(seek, LinearLayout.LayoutParams(-1, dp(40)))
-        val order = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(
-            "← Влево" to -1,
-            "→ Вправо" to 1,
-            "↑ Вверх" to -2,
-            "↓ Вниз" to 2
-        ).forEach { (label, step) ->
-            val moveButton = smallButton(label) { moveScreenWidget(id, step) }.apply { textSize = 9f }
-            order.addView(moveButton, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(3) })
-        }
-        componentConfigHolder.addView(order)
         componentConfigHolder.addView(sectionTitle("ПРЕДПРОСМОТР МОЕГО ЭКРАНА"), LinearLayout.LayoutParams(-1, dp(30)))
         componentConfigHolder.addView(TextView(this).apply {
             text = "Так будут выглядеть плитки с текущими настройками. Изменения отображаются сразу."
@@ -560,31 +574,56 @@ class MainActivity : AppCompatActivity() {
 
     private fun addConfigChoices(parent: LinearLayout, title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
         parent.addView(sectionTitle(title), LinearLayout.LayoutParams(-1, dp(25)))
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         options.forEach { (value, label) ->
             val button = smallButton(label) { onPick(value) }
-            button.textSize = 9f
+            button.textSize = 10f
             button.setTextColor(if (value == selected) Color.rgb(72, 190, 255) else Color.WHITE)
-            row.addView(button, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(3) })
+            row.addView(button, LinearLayout.LayoutParams(dp(104), dp(40)).apply { rightMargin = dp(5) })
         }
-        parent.addView(row, LinearLayout.LayoutParams(-1, dp(44)))
+        scroll.addView(row)
+        parent.addView(scroll, LinearLayout.LayoutParams(-1, dp(46)))
     }
 
-    private fun moveScreenWidget(id: String, step: Int) {
-        val items = selectedWidgets.toMutableList()
-        val index = items.indexOf(id)
-        if (index < 0) return
-        if (step == -1 && index % 2 == 0) return
-        if (step == 1 && (index % 2 != 0 || index + 1 >= items.size)) return
-        val target = index + step
-        if (target !in items.indices) return
-        val value = items.removeAt(index)
-        items.add(target, value)
-        selectedWidgets = LinkedHashSet(items)
-        saveWidgetSettings()
+    private fun startTileArrangeMode() {
+        if (selectedWidgets.isEmpty()) {
+            Toast.makeText(this, "Сначала включи хотя бы одну плитку", Toast.LENGTH_SHORT).show()
+            return
+        }
+        originalWidgetOrder = LinkedHashSet(selectedWidgets)
+        isTileArrangeMode = true
+        tileArrangeBar.visibility = View.VISIBLE
         rebuildScreenTiles()
-        rebuildSettingsPreview()
-        renderComponentSettings()
+        showPage("screen")
+        Toast.makeText(this, "Зажми плитку и перетащи её на новое место", Toast.LENGTH_LONG).show()
+    }
+
+    private fun finishTileArrangeMode(save: Boolean) {
+        if (!isTileArrangeMode) return
+        if (save) {
+            saveWidgetSettings()
+            Toast.makeText(this, "Расположение плиток сохранено", Toast.LENGTH_SHORT).show()
+        } else {
+            selectedWidgets = LinkedHashSet(originalWidgetOrder)
+            Toast.makeText(this, "Изменения расположения отменены", Toast.LENGTH_SHORT).show()
+        }
+        isTileArrangeMode = false
+        tileArrangeBar.visibility = View.GONE
+        rebuildScreenTiles()
+        showPage("screen")
+    }
+
+    private fun reorderScreenWidget(sourceId: String, targetId: String) {
+        if (!isTileArrangeMode || sourceId == targetId) return
+        val items = selectedWidgets.toMutableList()
+        val from = items.indexOf(sourceId)
+        val to = items.indexOf(targetId)
+        if (from < 0 || to < 0) return
+        val moved = items.removeAt(from)
+        items.add(to, moved)
+        selectedWidgets = LinkedHashSet(items)
+        rebuildScreenTiles()
     }
 
     private fun screenWidgetName(id: String): String = when (id) {
@@ -623,30 +662,39 @@ class MainActivity : AppCompatActivity() {
             })
             return
         }
+        val columns = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 3 else 2
         var index = 0
         while (index < ids.size) {
             val id = ids[index]
             val shape = widgetOption(id, "shape", "square")
-            if (shape == "wide" || shape == "oval") {
+            val fullWidth = shape == "wide" || shape == "oval" || shape == "capsule"
+            if (fullWidth) {
                 val tile = screenMetricTile(id, preview)
                 if (preview) previewTiles[id] = tile.second else screenTiles[id] = tile.second
                 val height = tileHeight(id)
-                holder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(if (shape == "oval") minOf(height, 110) else height)).apply { bottomMargin = dp(8) })
+                val targetHeight = if (shape == "oval" || shape == "capsule") minOf(height, 104) else height
+                holder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(targetHeight)).apply { bottomMargin = dp(8) })
                 index++
             } else {
-                val nextId = ids.getOrNull(index + 1)?.takeIf { widgetOption(it, "shape", "square") != "wide" && widgetOption(it, "shape", "square") != "oval" }
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                val first = screenMetricTile(id, preview)
-                if (preview) previewTiles[id] = first.second else screenTiles[id] = first.second
-                row.addView(first.first, LinearLayout.LayoutParams(0, dp(tileHeight(id)), 1f).apply { rightMargin = dp(4) })
-                if (nextId != null) {
-                    val second = screenMetricTile(nextId, preview)
-                    if (preview) previewTiles[nextId] = second.second else screenTiles[nextId] = second.second
-                    row.addView(second.first, LinearLayout.LayoutParams(0, dp(tileHeight(nextId)), 1f).apply { leftMargin = dp(4) })
-                    index += 2
-                } else {
-                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(tileHeight(id)), 1f).apply { leftMargin = dp(4) })
-                    index++
+                val rowIds = mutableListOf<String>()
+                repeat(columns) {
+                    if (index < ids.size && widgetOption(ids[index], "shape", "square") !in setOf("wide", "oval", "capsule")) {
+                        rowIds.add(ids[index])
+                        index++
+                    }
+                }
+                val rowHeight = rowIds.maxOfOrNull { tileHeight(it) } ?: 136
+                rowIds.forEachIndexed { column, tileId ->
+                    val tile = screenMetricTile(tileId, preview)
+                    if (preview) previewTiles[tileId] = tile.second else screenTiles[tileId] = tile.second
+                    row.addView(tile.first, LinearLayout.LayoutParams(0, dp(tileHeight(tileId)), 1f).apply {
+                        if (column > 0) leftMargin = dp(4)
+                        if (column < columns - 1) rightMargin = dp(4)
+                    })
+                }
+                repeat(columns - rowIds.size) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(rowHeight), 1f))
                 }
                 holder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
@@ -661,35 +709,96 @@ class MainActivity : AppCompatActivity() {
         val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 250) / 100f
         val sizeFactor = when (widgetOption(id, "size", "normal")) { "small" -> 0.78f; "large" -> 1.12f; else -> 1f }
         val fill = when (style) {
-            "minimal" -> Color.TRANSPARENT
+            "minimal", "outline" -> Color.TRANSPARENT
             "neon" -> Color.rgb(8, 24, 31)
-            else -> if (currentTheme == "light") Color.WHITE else Color.rgb(17, 23, 32)
+            "glass" -> Color.argb(150, 30, 52, 72)
+            "gradient" -> Color.rgb(20, 42, 68)
+            "matrix" -> Color.rgb(5, 24, 17)
+            "amber" -> Color.rgb(38, 27, 10)
+            else -> if (currentTheme == "light" || currentTheme == "white") Color.WHITE else if (currentTheme == "retro") Color.rgb(35, 29, 22) else Color.rgb(17, 23, 32)
         }
         val stroke = when (style) {
             "minimal" -> Color.TRANSPARENT
             "neon" -> Color.rgb(45, 220, 190)
-            else -> if (currentTheme == "light") Color.rgb(205, 214, 225) else Color.rgb(38, 53, 70)
+            "glass" -> Color.rgb(95, 175, 225)
+            "gradient" -> Color.rgb(90, 130, 220)
+            "outline" -> Color.rgb(72, 190, 255)
+            "matrix" -> Color.rgb(45, 220, 110)
+            "amber" -> Color.rgb(240, 170, 55)
+            else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(205, 214, 225) else if (currentTheme == "retro") Color.rgb(175, 135, 80) else Color.rgb(38, 53, 70)
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = GradientDrawable().apply { setColor(fill); setStroke(dp(if (style == "neon") 2 else 1), stroke); cornerRadius = when (shape) { "round" -> dp(tileHeight(id) / 2).toFloat(); "oval" -> dp(60).toFloat(); "wide" -> dp(24).toFloat(); else -> dp(15).toFloat() } }
+            background = GradientDrawable(
+                if (style == "gradient") GradientDrawable.Orientation.TL_BR else GradientDrawable.Orientation.LEFT_RIGHT,
+                if (style == "gradient") intArrayOf(Color.rgb(17, 48, 77), Color.rgb(30, 35, 75)) else intArrayOf(fill, fill)
+            ).apply {
+                setStroke(dp(if (style == "neon" || style == "outline") 2 else 1), stroke)
+                cornerRadius = when (shape) {
+                    "oval" -> dp(60).toFloat()
+                    "capsule" -> dp(100).toFloat()
+                    "rounded" -> dp(26).toFloat()
+                    "wide" -> dp(20).toFloat()
+                    else -> dp(5).toFloat()
+                }
+            }
             contentDescription = screenWidgetName(id)
         }
         val title = TextView(this).apply {
             text = screenWidgetName(id); textSize = 11f * scale * sizeFactor; gravity = Gravity.CENTER
-            setTextColor(if (style == "neon") Color.rgb(90, 235, 205) else if (currentTheme == "light") Color.rgb(80, 95, 115) else Color.rgb(145, 164, 184))
+            setTextColor(when (style) {
+                "neon" -> Color.rgb(90, 235, 205)
+                "matrix" -> Color.rgb(80, 255, 135)
+                "amber" -> Color.rgb(255, 190, 80)
+                else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(80, 95, 115) else if (currentTheme == "retro") Color.rgb(220, 190, 140) else Color.rgb(145, 164, 184)
+            })
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
         val value = TextView(this).apply {
             text = if (preview) "Ожидание данных" else "—"; textSize = 23f * scale * sizeFactor; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setTextColor(if (currentTheme == "light") Color.rgb(30, 115, 190) else Color.rgb(72, 190, 255))
+            gravity = Gravity.CENTER
+            setTextColor(when (style) {
+                "neon" -> Color.rgb(85, 245, 220)
+                "matrix" -> Color.rgb(100, 255, 140)
+                "amber" -> Color.rgb(255, 190, 80)
+                else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(30, 115, 190) else if (currentTheme == "retro") Color.rgb(235, 195, 120) else Color.rgb(72, 190, 255)
+            })
             setPadding(0, dp(5), 0, 0); maxLines = 2
         }
         panel.addView(title)
         panel.addView(value)
-        if (!preview) screenTilePanels.add(panel)
+        if (!preview) {
+            screenTilePanels.add(panel)
+            if (isTileArrangeMode) {
+                panel.alpha = 0.94f
+                panel.setOnLongClickListener {
+                    val clip = ClipData.newPlainText("pulse-widget", id)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) it.startDragAndDrop(clip, View.DragShadowBuilder(it), null, 0)
+                    else {
+                        @Suppress("DEPRECATION")
+                        it.startDrag(clip, View.DragShadowBuilder(it), null, 0)
+                    }
+                    true
+                }
+                panel.setOnDragListener { target, event ->
+                    when (event.action) {
+                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.hasMimeType("text/plain") == true
+                        android.view.DragEvent.ACTION_DRAG_ENTERED -> { target.alpha = 0.58f; true }
+                        android.view.DragEvent.ACTION_DRAG_EXITED -> { target.alpha = 0.94f; true }
+                        android.view.DragEvent.ACTION_DROP -> {
+                            target.alpha = 0.94f
+                            val source = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                            reorderScreenWidget(source, id)
+                            true
+                        }
+                        android.view.DragEvent.ACTION_DRAG_ENDED -> { target.alpha = 1f; true }
+                        else -> true
+                    }
+                }
+            }
+        }
         return panel to value
     }
 
@@ -698,8 +807,10 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString("theme", theme).apply()
         val colors = when (theme) {
             "light" -> Triple(Color.rgb(238,242,247), Color.rgb(255,255,255), Color.rgb(28,38,52))
+            "white" -> Triple(Color.WHITE, Color.rgb(250,252,255), Color.rgb(35,105,165))
             "neon" -> Triple(Color.rgb(5,12,20), Color.rgb(12,24,34), Color.rgb(0,220,190))
             "graphite" -> Triple(Color.rgb(19,21,25), Color.rgb(31,34,40), Color.rgb(170,180,195))
+            "retro" -> Triple(Color.rgb(27,23,18), Color.rgb(42,34,25), Color.rgb(215,165,90))
             else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
         }
         if (::rootLayout.isInitialized) rootLayout.setBackgroundColor(colors.first)
@@ -723,6 +834,7 @@ class MainActivity : AppCompatActivity() {
         if (::navBar.isInitialized) navBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
         if (::rootLayout.isInitialized && rootLayout.childCount > 1) rootLayout.getChildAt(1).visibility = if (showDeviceStatus) View.VISIBLE else View.GONE
         if (::keepAwakeIndicator.isInitialized) keepAwakeIndicator.visibility = if (key == "screen") View.VISIBLE else View.GONE
+        if (::tileArrangeBar.isInitialized) tileArrangeBar.visibility = if (key == "screen" && isTileArrangeMode) View.VISIBLE else View.GONE
         if (key == "screen") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val insets = WindowCompat.getInsetsController(window, window.decorView)
@@ -751,13 +863,13 @@ class MainActivity : AppCompatActivity() {
         val caps = if (network != null) manager.getNetworkCapabilities(network) else null
         val wifi = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) wifiSignalLevel() else -1
         val wifiLabel = when (wifi) { 0 -> "слабый"; 1 -> "средний"; 2 -> "хороший"; 3 -> "отличный"; else -> "нет связи" }
-        wifiStatusView.text = "Wi-Fi: $wifiLabel"
+        wifiStatusView.text = wifiLabel
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-        batteryStatusView.text = if (percent >= 0) (if (charging) "⚡🔋 " else "🔋 ") + "$percent%" else "🔋 —%"
+        batteryStatusView.text = if (percent >= 0) (if (charging) "⚡ " else "") + "$percent%" else "—%"
         pcStatusView.text = if (pcConnected) "💻  ПК: подключён" else "💻  ПК: ожидание"
         pcStatusView.setTextColor(if (pcConnected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
     }
@@ -1192,7 +1304,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.0.12 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.0.13 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
@@ -1260,10 +1372,16 @@ private class WifiSignalView(context: android.content.Context) : View(context) {
             }
             canvas.drawPath(path, paint)
         }
-        arc(w * .10f, h * .42f, h * -.02f, w * .90f, h * .42f)
-        arc(w * .27f, h * .62f, h * .30f, w * .73f, h * .62f)
-        arc(w * .42f, h * .79f, h * .63f, w * .58f, h * .79f)
+        val cx = w / 2f
+        val cy = h * .78f
+        fun wifiArc(radius: Float) {
+            val bounds = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawArc(bounds, 225f, 90f, false, paint)
+        }
+        wifiArc(h * .66f)
+        wifiArc(h * .43f)
+        wifiArc(h * .20f)
         paint.style = Paint.Style.FILL
-        canvas.drawCircle(w * .50f, h * .91f, w * .075f, paint)
+        canvas.drawCircle(cx, h * .88f, w * .075f, paint)
     }
 }
