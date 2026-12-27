@@ -39,3 +39,5 @@ jobs:
           name: PULSE-Mobile-1.0.9-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Live settings preview included in PULSE Mobile 1.0.9
