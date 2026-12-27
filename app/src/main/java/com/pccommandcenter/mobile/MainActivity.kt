@@ -128,6 +128,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var deviceStatusPanel: LinearLayout
     private var chargeAlertWasActive = false
     private lateinit var screenSettingsContent: LinearLayout
+    private lateinit var customEditorHolder: LinearLayout
     private lateinit var chargeAlertView: TextView
     private lateinit var generalSettingsContent: LinearLayout
     private lateinit var componentTabsHolder: LinearLayout
@@ -352,8 +353,9 @@ class MainActivity : AppCompatActivity() {
         }
         addPanel(chargeAlertView)
         addScreenWidgetGrid()
-        templateHost = FrameLayout(this).apply { visibility = View.GONE }
+        templateHost = FrameLayout(this).apply { visibility = View.GONE; minimumHeight = dp(250) }
         addPanel(templateHost)
+        templateHost.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         buildTemplatePages()
         tileArrangeBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -384,6 +386,9 @@ class MainActivity : AppCompatActivity() {
         modeRow.addView(smallButton("КАСТОМНЫЙ") { setScreenMode("custom") }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
         modeRow.addView(smallButton("ШАБЛОННЫЙ") { setScreenMode("template") }, LinearLayout.LayoutParams(0, dp(46), 1f))
         addPanel(modeRow)
+        customEditorHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addPanel(customEditorHolder)
+        content = customEditorHolder
         addCard("НАСТРОЙКА КОМПОНЕНТОВ", "Открой отдельную вкладку компонента, чтобы настроить его плитку.")
         val componentScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         componentTabsHolder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -576,6 +581,7 @@ class MainActivity : AppCompatActivity() {
         screenWidgetHolder.visibility = if (template) View.GONE else View.VISIBLE
         templateHost.visibility = if (template) View.VISIBLE else View.GONE
         tileArrangeBar.visibility = if (!template && isTileArrangeMode && currentPageKey == "screen") View.VISIBLE else View.GONE
+        if (::customEditorHolder.isInitialized) customEditorHolder.visibility = if (template) View.GONE else View.VISIBLE
         if (template && resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
             templateHost.removeAllViews()
             templateHost.addView(TextView(this).apply {
