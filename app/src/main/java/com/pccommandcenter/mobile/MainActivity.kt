@@ -92,6 +92,10 @@ class MainActivity : AppCompatActivity() {
     )
     private var selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
     private var currentTheme = "dark"
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var navBar: LinearLayout
+    private val themePanels = mutableListOf<View>()
 
     private fun buildInterface() {
         selectedWidgets = prefs.getStringSet("screen_widgets", null)?.toMutableSet()
@@ -101,12 +105,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 10, 14))
         }
+        rootLayout = root
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
             setBackgroundColor(Color.rgb(16, 20, 27))
         }
+        topBar = top
         val title = TextView(this).apply {
             text = "PULSE"
             textSize = 21f
@@ -240,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             Triple("control", "⌘", "Управление"), Triple("screen", "▦", "Мой экран"),
             Triple("custom", "⚙", "Настройки"), Triple("about", "ⓘ", "О центре")
         )
+        navBar = nav
         tabs.forEach { (key, glyph, label) ->
             val button = Button(this).apply {
                 text = "$glyph\n$label"; textSize = 9f; minWidth = 0; minimumWidth = 0
@@ -276,7 +283,7 @@ class MainActivity : AppCompatActivity() {
                 val itemIndex = index + offset
                 if (itemIndex >= items.size) break
                 val (id, label) = items[itemIndex]
-                val tile = metricTile(label)
+                val tile = metricTile("▣  $label")
                 metricTiles[id] = tile.second
                 row.addView(tile.first, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
                     if (offset == 0) rightMargin = dp(6) else leftMargin = dp(6)
@@ -302,6 +309,7 @@ class MainActivity : AppCompatActivity() {
             maxLines = 2
         }
         panel.addView(title); panel.addView(value)
+        themePanels.add(panel)
         return panel to value
     }
 
@@ -329,7 +337,7 @@ class MainActivity : AppCompatActivity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEachIndexed { index, id ->
                 val label = widgetLabels[id] ?: id
-                val tile = metricTile(label)
+                val tile = metricTile("▣  $label")
                 screenTiles[id] = tile.second
                 row.addView(tile.first, LinearLayout.LayoutParams(0, dp(118), 1f).apply {
                     if (index == 0) rightMargin = dp(6) else leftMargin = dp(6)
@@ -350,7 +358,14 @@ class MainActivity : AppCompatActivity() {
             "graphite" -> Triple(Color.rgb(19,21,25), Color.rgb(31,34,40), Color.rgb(170,180,195))
             else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
         }
-        window.decorView.setBackgroundColor(colors.first)
+        if (::rootLayout.isInitialized) rootLayout.setBackgroundColor(colors.first)
+        if (::topBar.isInitialized) topBar.setBackgroundColor(colors.second)
+        if (::navBar.isInitialized) navBar.setBackgroundColor(colors.second)
+        themePanels.forEach { panel ->
+            panel.background = rounded(colors.second, if (theme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
+        }
+        window.statusBarColor = colors.first
+        window.navigationBarColor = colors.first
         Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "neon" -> "Неон"; "graphite" -> "Графит"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
     }
 
@@ -382,6 +397,7 @@ class MainActivity : AppCompatActivity() {
             setTextIsSelectable(true)
         }
         panel.addView(heading); panel.addView(body)
+        themePanels.add(panel)
         addPanel(panel)
         return body
     }
