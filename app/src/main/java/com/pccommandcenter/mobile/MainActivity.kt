@@ -115,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     private val metricTiles = linkedMapOf<String, TextView>()
     private val screenTiles = linkedMapOf<String, TextView>()
     private val previewTiles = linkedMapOf<String, TextView>()
+    private val previewTiles = linkedMapOf<String, TextView>()
     private val widgetLabels = linkedMapOf(
         "cpu" to "Процессор", "gpu" to "Видеокарта", "cpu_temp" to "Температура CPU",
         "gpu_temp" to "Температура GPU", "cpu_voltage" to "Напряжение CPU",
@@ -537,6 +538,8 @@ class MainActivity : AppCompatActivity() {
             themePanels.removeAll(screenTilePanels.toSet())
             screenTilePanels.clear()
             screenTiles.clear()
+        } else {
+            previewTiles.clear()
         }
         val ids = selectedWidgets.toList()
         if (ids.isEmpty()) {
@@ -555,7 +558,7 @@ class MainActivity : AppCompatActivity() {
             val shape = widgetOption(id, "shape", "square")
             if (shape == "wide" || shape == "oval") {
                 val tile = screenMetricTile(id, preview)
-                if (!preview) screenTiles[id] = tile.second
+                if (preview) previewTiles[id] = tile.second else screenTiles[id] = tile.second
                 val height = tileHeight(id)
                 holder.addView(tile.first, LinearLayout.LayoutParams(-1, dp(if (shape == "oval") minOf(height, 110) else height)).apply { bottomMargin = dp(8) })
                 index++
@@ -564,11 +567,11 @@ class MainActivity : AppCompatActivity() {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 val rowHeight = maxOf(tileHeight(id), nextId?.let { tileHeight(it) } ?: 0)
                 val first = screenMetricTile(id, preview)
-                if (!preview) screenTiles[id] = first.second
+                if (preview) previewTiles[id] = first.second else screenTiles[id] = first.second
                 row.addView(first.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { rightMargin = dp(4) })
                 if (nextId != null) {
                     val second = screenMetricTile(nextId, preview)
-                    if (!preview) screenTiles[nextId] = second.second
+                    if (preview) previewTiles[nextId] = second.second else screenTiles[nextId] = second.second
                     row.addView(second.first, LinearLayout.LayoutParams(0, dp(rowHeight), 1f).apply { leftMargin = dp(4) })
                     index += 2
                 } else {
@@ -604,32 +607,20 @@ class MainActivity : AppCompatActivity() {
             contentDescription = screenWidgetName(id)
         }
         val title = TextView(this).apply {
-            text = screenWidgetName(id); textSize = 11f * scale; gravity = Gravity.CENTER
+            text = screenWidgetName(id); textSize = 11f * scale * sizeFactor; gravity = Gravity.CENTER
             setTextColor(if (style == "neon") Color.rgb(90, 235, 205) else if (currentTheme == "light") Color.rgb(80, 95, 115) else Color.rgb(145, 164, 184))
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
         val value = TextView(this).apply {
-            text = if (preview) previewMetricValue(id) else "—"; textSize = 23f * scale; typeface = Typeface.DEFAULT_BOLD
+            text = if (preview) "Ожидание данных" else "—"; textSize = 23f * scale * sizeFactor; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(if (currentTheme == "light") Color.rgb(30, 115, 190) else Color.rgb(72, 190, 255))
-            setPadding(0, dp(7), 0, 0); maxLines = 2
+            setPadding(0, dp(5), 0, 0); maxLines = 2
         }
         panel.addView(title)
         panel.addView(value)
+        if (preview) value.textSize = 12f
         if (!preview) screenTilePanels.add(panel)
         return panel to value
-    }
-
-    private fun previewMetricValue(id: String): String = when (id) {
-        "cpu", "gpu" -> "42%"
-        "cpu_temp", "gpu_temp" -> "48°C"
-        "cpu_voltage", "gpu_voltage" -> "1.02 V"
-        "cpu_power", "gpu_power" -> "65 W"
-        "frequency" -> "4.6 GHz"
-        "ram" -> "16 / 32 GB"
-        "fans" -> "1250 RPM"
-        "network" -> "12 MB/s"
-        "disks" -> "3 DRIVES"
-        else -> "PULSE PC"
     }
 
     private fun applyTheme(theme: String) {
