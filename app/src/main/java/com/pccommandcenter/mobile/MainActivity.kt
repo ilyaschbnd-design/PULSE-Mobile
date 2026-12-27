@@ -181,7 +181,7 @@ class MainActivity : AppCompatActivity() {
         val hostInput = EditText(this).apply {
             hint = "IP ПК, например 192.168.0.16:8765"
             setSingleLine(true)
-            setText(prefs.getString("host", "192.168.0.16:8765"))
+            setText(prefs.getString("host", ""))
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
         }
@@ -200,7 +200,7 @@ class MainActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Подключение к компьютеру")
-            .setMessage("Убедись, что телефон и ПК находятся в одной Wi-Fi сети, а PC Command Center запущен на компьютере.")
+            .setMessage("Убедись, что телефон и ПК находятся в одной Wi-Fi сети, а PULSE Desktop запущен на компьютере.")
             .setView(layout)
             .setPositiveButton("Подключить") { _, _ ->
                 val host = normalizeHost(hostInput.text.toString())
@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
     private fun startScanner() {
         val options = ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            setPrompt("Отсканируй QR-код PC Command Center на экране ПК")
+            setPrompt("Отсканируй QR-код PULSE Desktop на экране ПК")
             setBeepEnabled(false)
             setOrientationLocked(true)
             setCaptureActivity(PortraitCaptureActivity::class.java)
