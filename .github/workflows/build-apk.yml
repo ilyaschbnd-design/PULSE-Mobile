@@ -33,11 +33,11 @@ jobs:
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
 
-      - name: Upload PULSE Mobile 1.0.10 APK
+      - name: Upload PULSE Mobile 1.0.11 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.0.10-debug
+          name: PULSE-Mobile-1.0.11-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-# Live settings preview included in PULSE Mobile 1.0.10
+# Live settings preview included in PULSE Mobile 1.0.11
