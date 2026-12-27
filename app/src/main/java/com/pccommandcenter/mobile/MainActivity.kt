@@ -12,6 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
@@ -42,6 +45,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("pulse_mobile_session", MODE_PRIVATE) }
@@ -120,6 +125,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var batteryStatusGroup: LinearLayout
     private lateinit var batteryIconView: BatteryIconView
     private lateinit var pcStatusView: TextView
+    private lateinit var deviceStatusPanel: LinearLayout
+    private var chargeAlertWasActive = false
     private lateinit var screenSettingsContent: LinearLayout
     private lateinit var chargeAlertView: TextView
     private lateinit var generalSettingsContent: LinearLayout
@@ -276,6 +283,7 @@ class MainActivity : AppCompatActivity() {
             pcStatusView.textSize = if (landscape) 10f else 10f
             keepAwakeIndicator.layoutParams = LinearLayout.LayoutParams(-2, dp(22)).apply { leftMargin = dp(if (landscape) 6 else 14) }
         }
+        deviceStatusPanel = deviceStatus
         root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -293,7 +301,7 @@ class MainActivity : AppCompatActivity() {
         fun page(key: String): LinearLayout {
             val layout = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(22))
+                if (key == "screen") setPadding(0, 0, 0, 0) else setPadding(dp(14), dp(14), dp(14), dp(22))
                 visibility = View.GONE
             }
             pages[key] = layout
@@ -751,7 +759,7 @@ class MainActivity : AppCompatActivity() {
             }
         } else ids
         val columns = if (landscape) 3 else 2
-        val canvasWidth = (resources.displayMetrics.widthPixels - dp(28)).coerceAtLeast(dp(180))
+        val canvasWidth = resources.displayMetrics.widthPixels.coerceAtLeast(dp(180))
 
         // Build a collision-free default grid. Each orientation has its own saved geometry,
         // so a 3-column landscape layout cannot be reused as a 2-column portrait layout.
@@ -1031,22 +1039,22 @@ class MainActivity : AppCompatActivity() {
         val sizeFactor = when (widgetOption(id, "size", "normal")) { "small" -> 0.78f; "large" -> 1.12f; else -> 1f }
         val fill = when (style) {
             "minimal", "outline" -> Color.TRANSPARENT
-            "neon" -> Color.rgb(8, 24, 31)
-            "glass" -> Color.argb(150, 30, 52, 72)
+            "neon" -> Color.rgb(5, 32, 38)
+            "glass" -> Color.argb(170, 30, 52, 72)
             "gradient" -> Color.rgb(20, 42, 68)
             "matrix" -> Color.rgb(5, 24, 17)
             "amber" -> Color.rgb(38, 27, 10)
-            else -> if (currentTheme == "light" || currentTheme == "white") Color.WHITE else if (currentTheme == "retro") Color.rgb(35, 29, 22) else Color.rgb(17, 23, 32)
+            else -> when (currentTheme) { "light" -> Color.WHITE; "white" -> Color.rgb(250,252,255); "neon" -> Color.rgb(7,25,34); "graphite" -> Color.rgb(35,39,46); "retro" -> Color.rgb(35,29,22); else -> Color.rgb(17,23,32) }
         }
         val stroke = when (style) {
             "minimal" -> Color.TRANSPARENT
-            "neon" -> Color.rgb(45, 220, 190)
+            "neon" -> Color.rgb(0, 255, 205)
             "glass" -> Color.rgb(95, 175, 225)
             "gradient" -> Color.rgb(90, 130, 220)
             "outline" -> Color.rgb(72, 190, 255)
             "matrix" -> Color.rgb(45, 220, 110)
             "amber" -> Color.rgb(240, 170, 55)
-            else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(205, 214, 225) else if (currentTheme == "retro") Color.rgb(175, 135, 80) else Color.rgb(38, 53, 70)
+            else -> when (currentTheme) { "light", "white" -> Color.rgb(205,214,225); "neon" -> Color.rgb(0,150,130); "graphite" -> Color.rgb(85,96,110); "retro" -> Color.rgb(175,135,80); else -> Color.rgb(38,53,70) }
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1073,7 +1081,7 @@ class MainActivity : AppCompatActivity() {
                 "neon" -> Color.rgb(90, 235, 205)
                 "matrix" -> Color.rgb(80, 255, 135)
                 "amber" -> Color.rgb(255, 190, 80)
-                else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(80, 95, 115) else if (currentTheme == "retro") Color.rgb(220, 190, 140) else Color.rgb(145, 164, 184)
+                else -> when (currentTheme) { "light", "white" -> Color.rgb(80,95,115); "neon" -> Color.rgb(0,220,185); "graphite" -> Color.rgb(185,195,208); "retro" -> Color.rgb(220,190,140); else -> Color.rgb(145,164,184) }
             })
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
@@ -1084,7 +1092,7 @@ class MainActivity : AppCompatActivity() {
                 "neon" -> Color.rgb(85, 245, 220)
                 "matrix" -> Color.rgb(100, 255, 140)
                 "amber" -> Color.rgb(255, 190, 80)
-                else -> if (currentTheme == "light" || currentTheme == "white") Color.rgb(30, 115, 190) else if (currentTheme == "retro") Color.rgb(235, 195, 120) else Color.rgb(72, 190, 255)
+                else -> when (currentTheme) { "light", "white" -> Color.rgb(30,115,190); "neon" -> Color.rgb(0,255,210); "graphite" -> Color.rgb(210,220,232); "retro" -> Color.rgb(235,195,120); else -> Color.rgb(72,190,255) }
             })
             setPadding(0, dp(5), 0, 0); maxLines = 2
         }
@@ -1127,28 +1135,46 @@ class MainActivity : AppCompatActivity() {
         currentTheme = theme
         prefs.edit().putString("theme", theme).apply()
         val colors = when (theme) {
-            "light" -> Triple(Color.rgb(238,242,247), Color.rgb(255,255,255), Color.rgb(28,38,52))
+            "light" -> Triple(Color.rgb(238,242,247), Color.rgb(255,255,255), Color.rgb(28,105,175))
             "white" -> Triple(Color.WHITE, Color.rgb(250,252,255), Color.rgb(35,105,165))
-            "neon" -> Triple(Color.rgb(5,12,20), Color.rgb(12,24,34), Color.rgb(0,220,190))
-            "graphite" -> Triple(Color.rgb(19,21,25), Color.rgb(31,34,40), Color.rgb(170,180,195))
+            "neon" -> Triple(Color.rgb(2,8,15), Color.rgb(7,25,34), Color.rgb(0,255,205))
+            "graphite" -> Triple(Color.rgb(12,14,18), Color.rgb(35,39,46), Color.rgb(190,205,220))
             "retro" -> Triple(Color.rgb(27,23,18), Color.rgb(42,34,25), Color.rgb(215,165,90))
             else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
         }
         if (::rootLayout.isInitialized) rootLayout.setBackgroundColor(colors.first)
         if (::topBar.isInitialized) topBar.setBackgroundColor(colors.second)
         if (::navBar.isInitialized) navBar.setBackgroundColor(colors.second)
-        themePanels.forEach { panel ->
-            panel.background = rounded(colors.second, if (theme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
+        if (::deviceStatusPanel.isInitialized) deviceStatusPanel.setBackgroundColor(colors.second)
+        if (::topBar.isInitialized && topBar.childCount > 0) (topBar.getChildAt(0) as? TextView)?.setTextColor(colors.third)
+        if (::clockView.isInitialized) clockView.setTextColor(colors.third)
+        if (::keepAwakeIndicator.isInitialized) {
+            keepAwakeIndicator.setTextColor(colors.third)
+            keepAwakeIndicator.background = rounded(Color.rgb(Color.red(colors.third) / 9, Color.green(colors.third) / 9, Color.blue(colors.third) / 9), colors.third)
+        }
+        val panelStroke = when (theme) { "neon" -> Color.rgb(0,180,155); "graphite" -> Color.rgb(90,102,118); "retro" -> Color.rgb(145,105,55); "light", "white" -> Color.rgb(205,214,225); else -> Color.rgb(42,53,68) }
+        themePanels.forEach { panel -> panel.background = rounded(colors.second, panelStroke) }
+        tabButtons.forEach { (name, item) ->
+            (item.getChildAt(0) as? TextView)?.setTextColor(if (name == currentPageKey) colors.third else if (theme == "light" || theme == "white") Color.rgb(90,105,125) else Color.rgb(155,166,182))
+            (item.getChildAt(1) as? TextView)?.setTextColor(if (name == currentPageKey) colors.third else if (theme == "light" || theme == "white") Color.rgb(90,105,125) else Color.rgb(155,166,182))
         }
         if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
         if (::componentPreviewHolder.isInitialized) rebuildSettingsPreview()
         window.statusBarColor = colors.first
         window.navigationBarColor = colors.first
-        Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "neon" -> "Неон"; "graphite" -> "Графит"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "white" -> "Белая"; "neon" -> "Неон"; "graphite" -> "Графит"; "retro" -> "Ретро"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
     }
 
     private fun showPage(key: String) {
         currentPageKey = key
+        WindowCompat.setDecorFitsSystemWindows(window, key != "screen")
+        val windowParams = window.attributes
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            windowParams.layoutInDisplayCutoutMode = if (key == "screen" && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            window.attributes = windowParams
+        }
         pages.forEach { (name, view) -> view.visibility = if (name == key) View.VISIBLE else View.GONE }
         val showDeviceStatus = key == "home" || key == "screen"
         if (::topBar.isInitialized) topBar.visibility = if (key == "screen") View.GONE else View.VISIBLE
@@ -1198,10 +1224,43 @@ class MainActivity : AppCompatActivity() {
         batteryStatusView.text = if (percent >= 0) "$percent%" else "—%"
         if (::chargeAlertView.isInitialized) {
             val threshold = prefs.getInt("charge_alert_threshold", 20).coerceIn(10,50)
-            chargeAlertView.visibility = if (percent in 0..threshold && !charging && currentPageKey == "screen") View.VISIBLE else View.GONE
+            val shouldAlert = percent in 0..threshold && !charging && currentPageKey == "screen"
+            chargeAlertView.visibility = if (shouldAlert) View.VISIBLE else View.GONE
+            if (shouldAlert && !chargeAlertWasActive) playCyberpunkChargeAlert()
+            chargeAlertWasActive = shouldAlert
         }
         pcStatusView.text = if (pcConnected) "💻  ПК: подключён" else "💻  ПК: ожидание"
         pcStatusView.setTextColor(if (pcConnected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
+    }
+
+    private fun playCyberpunkChargeAlert() {
+        try {
+            val sampleRate = 22050
+            val durationSeconds = 1.05
+            val count = (sampleRate * durationSeconds).toInt()
+            val samples = ShortArray(count)
+            for (i in 0 until count) {
+                val t = i.toDouble() / sampleRate
+                val phase = when {
+                    t < 0.28 -> 2.0 * PI * (720.0 * t - 420.0 * t * t)
+                    t < 0.56 -> 2.0 * PI * (201.6 + 210.0 * (t - 0.28) - 330.0 * (t - 0.28) * (t - 0.28))
+                    else -> 2.0 * PI * (168.0 + 330.0 * (t - 0.56) - 520.0 * (t - 0.56) * (t - 0.56))
+                }
+                val gate = if (t < 0.28) 1.0 else if (t < 0.56) (if (((t * 18).toInt() % 2) == 0) 1.0 else 0.35) else (1.0 - (t - 0.56) / 0.49).coerceIn(0.0, 1.0)
+                val envelope = (minOf(1.0, t * 24.0) * minOf(1.0, (durationSeconds - t) * 5.0)).coerceIn(0.0, 1.0)
+                val wave = sin(phase) * 0.72 + sin(phase * 0.503) * 0.22 + sin(phase * 2.01) * 0.06
+                samples[i] = (wave * gate * envelope * 10500.0).toInt().toShort()
+            }
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(samples.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(samples, 0, samples.size)
+            track.play()
+            handler.postDelayed({ try { track.stop() } catch (_: Exception) { }; track.release() }, 1400)
+        } catch (_: Exception) { }
     }
 
     @Suppress("DEPRECATION")
@@ -1253,12 +1312,14 @@ class MainActivity : AppCompatActivity() {
         typeface = Typeface.DEFAULT_BOLD
     }
 
+    private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(0,255,205); "graphite" -> Color.rgb(190,205,220); "retro" -> Color.rgb(215,165,90); "light" -> Color.rgb(28,105,175); "white" -> Color.rgb(35,105,165); else -> Color.rgb(72,190,255) }
+
     private fun smallButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         textSize = 11f
         isAllCaps = false
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.rgb(30, 37, 48))
+        setTextColor(if (currentTheme == "light" || currentTheme == "white") Color.rgb(24,42,60) else Color.WHITE)
+        background = rounded(when (currentTheme) { "neon" -> Color.rgb(7,32,38); "graphite" -> Color.rgb(40,45,53); "retro" -> Color.rgb(48,37,25); "light", "white" -> Color.rgb(235,241,248); else -> Color.rgb(30,37,48) }, themeAccent())
         setOnClickListener { action() }
     }
 
