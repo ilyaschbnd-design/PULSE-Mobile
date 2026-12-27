@@ -1501,12 +1501,11 @@ class MainActivity : AppCompatActivity() {
         currentTheme = theme
         prefs.edit().putString("theme", theme).apply()
         val colors = when (theme) {
-            "light" -> Triple(Color.rgb(238,242,247), Color.rgb(255,255,255), Color.rgb(28,105,175))
-            "white" -> Triple(Color.WHITE, Color.rgb(250,252,255), Color.rgb(35,105,165))
-            "neon" -> Triple(Color.rgb(2,8,15), Color.rgb(7,25,34), Color.rgb(0,255,205))
-            "graphite" -> Triple(Color.rgb(12,14,18), Color.rgb(35,39,46), Color.rgb(190,205,220))
-            "retro" -> Triple(Color.rgb(27,23,18), Color.rgb(42,34,25), Color.rgb(215,165,90))
-            else -> Triple(Color.rgb(8,10,14), Color.rgb(17,21,28), Color.rgb(72,190,255))
+            "light", "white" -> Triple(Color.rgb(18,22,28), Color.rgb(29,35,43), Color.rgb(135,175,205))
+            "neon" -> Triple(Color.rgb(10,17,23), Color.rgb(22,32,39), Color.rgb(75,190,170))
+            "graphite" -> Triple(Color.rgb(15,18,23), Color.rgb(28,33,40), Color.rgb(155,170,188))
+            "retro" -> Triple(Color.rgb(23,22,20), Color.rgb(36,33,29), Color.rgb(180,145,100))
+            else -> Triple(Color.rgb(12,16,22), Color.rgb(23,29,37), Color.rgb(100,165,205))
         }
         if (::rootLayout.isInitialized) {
             rootLayout.setBackgroundColor(colors.first)
