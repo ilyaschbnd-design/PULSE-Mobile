@@ -1,0 +1,34 @@
+
+name: Generate PULSE Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate keystore
+        env:
+          STORE_PASSWORD: ${{ secrets.PULSE_KEYSTORE_PASSWORD }}
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore pulse-release.jks \
+            -alias pulse \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$STORE_PASSWORD" \
+            -dname "CN=PULSE, OU=Android, O=PULSE"
+
+      - name: Upload signing key
+        uses: actions/upload-artifact@v4
+        with:
+          name: PULSE-signing-key
+          path: pulse-release.jks
+          retention-days: 1
