@@ -795,8 +795,8 @@ class MainActivity : AppCompatActivity() {
             val defaultSlot = defaultPositions[id] ?: (0f to 0f)
             val defaultTop = (defaultSlot.second.toInt() * rowStep).coerceAtMost((canvasHeight - height).coerceAtLeast(0))
             val defaultLeft = ((canvasWidth - width).coerceAtLeast(0) * defaultSlot.first).toInt()
-            val xFrac = geometry.optDouble("x", if (canvasWidth > width) defaultLeft.toFloat() / (canvasWidth - width) else 0.0).toFloat().coerceIn(0f, 1f)
-            val yFrac = geometry.optDouble("y", if (canvasHeight > height) defaultTop.toFloat() / (canvasHeight - height) else 0.0).toFloat().coerceIn(0f, 1f)
+            val xFrac = geometry.optDouble("x", if (canvasWidth > width) defaultLeft.toDouble() / (canvasWidth - width).toDouble() else 0.0).toFloat().coerceIn(0f, 1f)
+            val yFrac = geometry.optDouble("y", if (canvasHeight > height) defaultTop.toDouble() / (canvasHeight - height).toDouble() else 0.0).toFloat().coerceIn(0f, 1f)
             val x = ((canvasWidth - width).coerceAtLeast(0) * xFrac).toInt()
             val y = ((canvasHeight - height).coerceAtLeast(0) * yFrac).toInt()
 
