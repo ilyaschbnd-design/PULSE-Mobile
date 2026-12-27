@@ -18,26 +18,22 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
-
-      - name: Upload PULSE Mobile 1.0.13 APK
+      - name: Upload PULSE Mobile 1.0.14 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.0.13-debug
+          name: PULSE-Mobile-1.0.14-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-# Custom tile shapes, themes and touch layout editor in PULSE Mobile 1.0.13
+# Freeform touch layout, pinch resizing and battery reminder in PULSE Mobile 1.0.14
