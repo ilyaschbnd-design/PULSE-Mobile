@@ -681,17 +681,23 @@ class MainActivity : AppCompatActivity() {
 
         val page2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
         page2.addView(TextView(this).apply { text = "SYSTEM TELEMETRY  /  LIVE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0,225,205)) })
-        val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         listOf(listOf("cpu" to "CPU", "gpu" to "GPU"), listOf("ram" to "ОЗУ", "network" to "СЕТЬ")).forEach { line ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             line.forEach { (id, label) ->
-                val card = templatePanel(label, "LIVE TELEMETRY")
-                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 31f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.WHITE); setPadding(0, dp(8), 0, 0) }
+                val card = templatePanel(label)
+                val value = TextView(this@MainActivity).apply { text = "—"; textSize = 29f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); setPadding(0, dp(5), 0, 0) }
+                val detail = TextView(this@MainActivity).apply { text = ""; textSize = 10f; setTextColor(Color.rgb(145,160,178)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                val graph = MiniGraphView(this@MainActivity)
                 templateMetricViews[id] = value
+                metricDetails[id] = detail
+                metricGraphs[id] = graph
                 card.addView(value)
-                r.addView(card, LinearLayout.LayoutParams(0, dp(116), 1f).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+                card.addView(detail)
+                card.addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
+                r.addView(card, LinearLayout.LayoutParams(0, 0, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
-            metricGrid.addView(r, LinearLayout.LayoutParams(-1, dp(126)))
+            metricGrid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         page2.addView(metricGrid)
 
