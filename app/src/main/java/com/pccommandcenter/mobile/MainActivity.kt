@@ -78,6 +78,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageHost: LinearLayout
     private val pages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, LinearLayout>()
+    private lateinit var wifiStatusView: TextView
+    private lateinit var batteryStatusView: TextView
+    private lateinit var pcStatusView: TextView
+    private lateinit var screenSettingsContent: LinearLayout
+    private lateinit var generalSettingsContent: LinearLayout
     private lateinit var screenView: TextView
     private lateinit var keepScreenButton: Button
     private var keepScreenOn = false
@@ -130,6 +135,14 @@ class MainActivity : AppCompatActivity() {
         top.addView(statusView)
         top.addView(smallButton("QR") { startScanner() })
         root.addView(top)
+        val deviceStatus = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(7), dp(14), dp(7)); setBackgroundColor(Color.rgb(12, 16, 22)) }
+        wifiStatusView = TextView(this).apply { text = "⌁  Wi-Fi"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
+        batteryStatusView = TextView(this).apply { text = "▰  —%"; textSize = 10f; setTextColor(Color.rgb(170, 185, 202)); gravity = Gravity.CENTER_VERTICAL }
+        pcStatusView = TextView(this).apply { text = "○  ПК отключён"; textSize = 10f; setTextColor(Color.rgb(155, 166, 182)); gravity = Gravity.CENTER_VERTICAL }
+        deviceStatus.addView(wifiStatusView, LinearLayout.LayoutParams(0, dp(25), 1f))
+        deviceStatus.addView(batteryStatusView, LinearLayout.LayoutParams(0, dp(25), .65f))
+        deviceStatus.addView(pcStatusView, LinearLayout.LayoutParams(0, dp(25), 1.15f))
+        root.addView(deviceStatus)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -175,42 +188,24 @@ class MainActivity : AppCompatActivity() {
         }
         addCard("ПОДКЛЮЧЕНИЕ", "Команды отправляются на выбранный компьютер через локальную сеть.")
 
-        // Мой экран — настраиваемые квадратные виджеты, не сведения о телефоне.
+        // Мой экран — только плитки мониторинга.
         content = page("screen")
-        addPageHeading("МОЙ ЭКРАН")
-        screenView = TextView(this).apply { text = "Настрой виджеты в разделе «Настройки»."; setTextColor(Color.LTGRAY); textSize = 12f }
-        addCard("РАСПОЛОЖЕНИЕ ЭКРАНА", "Выбери ориентацию и режим отображения.")
-        val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        orientationRow.addView(smallButton("Авто") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(orientationRow)
-        keepScreenButton = smallButton("Не выключать экран: ВЫКЛ") {
-            keepScreenOn = !keepScreenOn
-            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            keepScreenButton.text = "Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
-        }
-        addPanel(keepScreenButton)
         addScreenWidgetGrid()
 
-        // Настройки — темы и выбор плиток.
+        // Настройки разделены на два внутренних экрана.
         content = page("custom")
-        addPageHeading("НАСТРОЙКИ И КАСТОМИЗАЦИЯ")
-        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
-        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
-        hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
-        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        pairButtons.addView(smallButton("Отключить") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(pairButtons)
-        addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
-        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит").forEach { (id, label) ->
-            themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        }
-        addPanel(themeRow)
-        addCard("ПЛИТКИ МОЕГО ЭКРАНА", "Отметь показатели, которые хочешь видеть на вкладке «Мой экран».")
+        addPageHeading("НАСТРОЙКИ")
+        val innerTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        innerTabs.addView(smallButton("Мой экран") { showSettingsSection(true) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        innerTabs.addView(smallButton("Общие") { showSettingsSection(false) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addPanel(innerTabs)
+        screenSettingsContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        generalSettingsContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        addPanel(screenSettingsContent)
+        addPanel(generalSettingsContent)
+
+        content = screenSettingsContent
+        addCard("ПЛИТКИ МОЕГО ЭКРАНА", "Выбери показатели для вкладки «Мой экран».")
         widgetLabels.forEach { (id, label) ->
             val check = android.widget.CheckBox(this).apply {
                 text = label; textSize = 13f
@@ -225,20 +220,48 @@ class MainActivity : AppCompatActivity() {
             }
             addPanel(check)
         }
-        addPanel(smallButton("Сбросить виджеты") {
+        addPanel(smallButton("Сбросить плитки") {
             selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
             prefs.edit().putStringSet("screen_widgets", selectedWidgets.toSet()).apply()
             rebuildScreenTiles()
-            showPage("screen")
-            Toast.makeText(this, "Раскладка восстановлена", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Плитки восстановлены", Toast.LENGTH_SHORT).show()
         })
-        addPanel(smallButton("Подключить другой компьютер · QR") { startScanner() })
-        addPanel(smallButton("Отключить компьютер") { disconnect() })
+        addCard("ОРИЕНТАЦИЯ", "Положение экрана мониторинга.")
+        val orientationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        orientationRow.addView(smallButton("Авто") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        orientationRow.addView(smallButton("Портрет") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        orientationRow.addView(smallButton("Альбом") { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addPanel(orientationRow)
+        keepScreenOn = prefs.getBoolean("keep_screen_on", false)
+        keepScreenButton = smallButton("Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ") {
+            keepScreenOn = !keepScreenOn
+            prefs.edit().putBoolean("keep_screen_on", keepScreenOn).apply()
+            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            keepScreenButton.text = "Не выключать экран: " + if (keepScreenOn) "ВКЛ" else "ВЫКЛ"
+        }
+        if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        addPanel(keepScreenButton)
+
+        content = generalSettingsContent
+        addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
+        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит").forEach { (id, label) ->
+            themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        addPanel(themeRow)
+        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addPanel(pairButtons)
 
         // О центре — в том числе информация об Android-устройстве.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.0.3 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия 1.0.4 · Нативное приложение Android")
+        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
+        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
+        hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
         val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -293,6 +316,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
         setContentView(root)
         showPage("home")
+        showSettingsSection(true)
         rebuildScreenTiles()
         applyTheme(currentTheme)
     }
@@ -357,13 +381,7 @@ class MainActivity : AppCompatActivity() {
         screenWidgetHolder.removeAllViews()
         screenTiles.clear()
         val ids = selectedWidgets.toList()
-        if (ids.isEmpty()) {
-            screenWidgetHolder.addView(TextView(this).apply {
-                text = "Нет выбранных плиток. Добавь их в настройках."; textSize = 13f
-                setTextColor(Color.LTGRAY)
-            })
-            return
-        }
+        if (ids.isEmpty()) return
         ids.chunked(2).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEachIndexed { index, id ->
@@ -408,10 +426,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateScreenInfo() {
-        if (::screenView.isInitialized) {
-            screenView.text = "Плитки мониторинга. Их состав и порядок меняются в настройках."
-        }
+    private fun showSettingsSection(screen: Boolean) {
+        if (!::screenSettingsContent.isInitialized || !::generalSettingsContent.isInitialized) return
+        screenSettingsContent.visibility = if (screen) View.VISIBLE else View.GONE
+        generalSettingsContent.visibility = if (screen) View.GONE else View.VISIBLE
+    }
+
+    private fun updateDeviceStatus() {
+        if (!::wifiStatusView.isInitialized) return
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val network = manager.activeNetwork
+        val caps = if (network != null) manager.getNetworkCapabilities(network) else null
+        wifiStatusView.text = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) "⌁  Wi-Fi" else "⌁  Нет Wi-Fi"
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        batteryStatusView.text = if (percent >= 0) "▰  $percent%" else "▰  —"
+        val connected = prefs.getString("token", "").orEmpty().isNotBlank()
+        pcStatusView.text = if (connected) "●  ПК подключён" else "○  ПК отключён"
+        pcStatusView.setTextColor(if (connected) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182))
     }
 
     private fun addCard(title: String, initial: String): TextView {
@@ -467,6 +501,7 @@ class MainActivity : AppCompatActivity() {
         pcView.text = "Нет выбранного компьютера"
         connectionView.text = "Открой PULSE Desktop на нужном ПК и отсканируй его QR-код. Код одноразовый и действует 2 минуты."
         statusView.text = "Не подключено"
+        updateDeviceStatus()
     }
 
     private fun startScanner() {
@@ -510,7 +545,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.0.3"))
+                    .put("app_version", "1.0.4"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -661,6 +696,7 @@ class MainActivity : AppCompatActivity() {
         updateView.text = "PULSE Mobile 1.0.3 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
+        updateDeviceStatus()
     }
 
     private fun sendAction(action: String) {
