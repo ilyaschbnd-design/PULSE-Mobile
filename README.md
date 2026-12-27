@@ -1,4 +1,4 @@
-# PULSE Mobile 1.1.5
+# PULSE Mobile 1.1.6
 
 Native Android companion app for PULSE Desktop. The app uses a native Android interface.
 
@@ -34,7 +34,7 @@ Pairing uses a one-time QR code and a short-lived pairing code. It does not depe
 
 Run gradle assembleDebug for a debug APK. Signed releases require the repository signing secrets.
 
-Version: **1.1.5**
+Version: **1.1.6**
 
 ## Persistent Android update signing
 Configure repository Actions secrets before distributing update APKs:
