@@ -724,7 +724,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         music.addView(controls, LinearLayout.LayoutParams(-1, dp(46)))
-        music.setOnClickListener { if (!isMediaNotificationAccessEnabled()) openMediaAccessSettings() }
+        music.setOnClickListener { refreshSnapshot() }
         header.addView(music, LinearLayout.LayoutParams(0, dp(166), 1.42f).apply { leftMargin = dp(5) })
         header.gravity = Gravity.TOP
         page1.addView(header, LinearLayout.LayoutParams(-1, dp(184)))
@@ -823,41 +823,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun openMediaAccessSettings() {
-        if (!isMediaNotificationAccessEnabled()) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Разрешение для плеера")
-                .setMessage("PULSE нужен специальный доступ к уведомлениям, чтобы видеть название трека и управлять музыкой. Нажми «Открыть доступ» и включи PULSE. Если Android покажет «Настройка ограничена», нажми ОК → открой сведения о PULSE → меню ⋮ → «Разрешить ограниченные настройки», затем вернись сюда и включи доступ.")
-                .setNegativeButton("Позже", null)
-                .setNeutralButton("Сведения о PULSE") { _, _ ->
-                    try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
-                }
-                .setPositiveButton("Открыть доступ") { _, _ ->
-                    try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    catch (_: Exception) {
-                        try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
-                    }
-                }
-                .show()
-        } else {
-            refreshActiveMediaSession()
-            Toast.makeText(this, "Ищу активный медиаплеер…", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun isMediaNotificationAccessEnabled(): Boolean {
-        val enabled = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        return enabled.contains(packageName)
-    }
-
-    private fun refreshActiveMediaSession() {
-        try {
-            val manager = getSystemService(MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
-            val component = android.content.ComponentName(this, PulseMediaNotificationListener::class.java)
-            PulseMediaNotificationListener.updateFromControllers(manager.getActiveSessions(component))
-        } catch (_: Exception) { }
     }
 
     private fun buildFixedCalendar(): View {
@@ -1022,25 +987,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun dispatchMediaCommand(action: String) {
-        if (!isMediaNotificationAccessEnabled()) {
-            openMediaAccessSettings()
+        val pcAction = when (action) {
+            "previous" -> "previous"
+            "next" -> "next"
+            else -> "play_pause"
+        }
+        val host = prefs.getString("host", "").orEmpty()
+        val token = prefs.getString("token", "").orEmpty()
+        if (host.isBlank() || token.isBlank()) {
+            showPairingRequired()
             return
         }
-        refreshActiveMediaSession()
-        val controller = PulseMediaNotificationListener.activeController
-        if (controller == null) {
-            Toast.makeText(this, "Нет активной медиасессии. Запусти музыку и разреши доступ PULSE к уведомлениям.", Toast.LENGTH_LONG).show()
-            return
-        }
-        try {
-            when (action) {
-                "previous" -> controller.transportControls.skipToPrevious()
-                "next" -> controller.transportControls.skipToNext()
-                else -> if (controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING || controller.playbackState?.state == android.media.session.PlaybackState.STATE_BUFFERING) controller.transportControls.pause() else controller.transportControls.play()
+        executor.execute {
+            try {
+                requestJson("http://$host/api/mobile/media/action", "POST", token, JSONObject().put("action", pcAction))
+                handler.post { refreshSnapshot() }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, e.message ?: "Не удалось управлять плеером ПК", Toast.LENGTH_LONG).show() }
             }
-            handler.postDelayed(mediaInfoTask, 350)
-        } catch (_: Exception) {
-            Toast.makeText(this, "Этот плеер не поддерживает данную команду", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -2025,6 +1989,16 @@ class MainActivity : AppCompatActivity() {
         pcConnected = false
         pcView.text = "Нет выбранного компьютера"
         connectionView.text = "Открой PULSE Desktop на нужном ПК и отсканируй его QR-код. Код одноразовый и действует 2 минуты."
+        val media = data.optJSONObject("media") ?: JSONObject()
+        if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
+            val active = media.optBoolean("active", false)
+            val playing = media.optBoolean("playing", false)
+            val source = media.optString("source", "PULSE PC")
+            val title = media.optString("title", "").trim()
+            val artist = media.optString("artist", "").trim()
+            mediaSourceView.text = if (active) "$source  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}" else "PULSE PC  ·  ОЖИДАНИЕ"
+            mediaTrackView.text = if (active) listOf(title.ifBlank { "Без названия" }, artist).filter { it.isNotBlank() }.joinToString("\n") else "На компьютере сейчас ничего не воспроизводится"
+        }
         statusView.text = "Не подключено"
         updateDeviceStatus()
         showWelcomeScreen()
@@ -2071,7 +2045,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.1.5"))
+                    .put("app_version", "1.1.8"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -2130,7 +2104,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.5 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.8 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -2248,7 +2222,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.1.5 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.1.8 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
@@ -2288,38 +2262,14 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Телефон отключён от компьютера", Toast.LENGTH_SHORT).show()
     }
 
-    private val mediaInfoTask = object : Runnable {
-        override fun run() {
-            if (::mediaSourceView.isInitialized) {
-                refreshActiveMediaSession()
-                val pkg = PulseMediaNotificationListener.activePackage.orEmpty()
-                val title = PulseMediaNotificationListener.activeTitle.orEmpty()
-                val state = PulseMediaNotificationListener.activePlaybackState
-                val label = when {
-                    pkg.contains("spotify", true) -> "SPOTIFY"
-                    pkg.contains("vk", true) -> "VK МУЗЫКА"
-                    pkg.contains("kion", true) -> "KION МУЗЫКА"
-                    pkg.contains("chrome", true) || pkg.contains("browser", true) || pkg.contains("opera", true) || pkg.contains("firefox", true) || pkg.contains("yandex", true) -> "БРАУЗЕР"
-                    pkg.isNotBlank() -> pkg.substringAfterLast('.').uppercase(java.util.Locale("ru"))
-                    !isMediaNotificationAccessEnabled() -> "НАЖМИ, ЧТОБЫ ПОДКЛЮЧИТЬ ПЛЕЕР"
-                    else -> "НЕТ АКТИВНОГО ПЛЕЕРА"
-                }
-                val playing = state == android.media.session.PlaybackState.STATE_PLAYING || state == android.media.session.PlaybackState.STATE_BUFFERING
-                mediaSourceView.text = if (pkg.isBlank() && !isMediaNotificationAccessEnabled()) label else "$label  ·  ${if (playing) "ВОСПРОИЗВОДИТСЯ" else "ПАУЗА"}"
-                mediaTrackView.text = title.ifBlank { if (pkg.isBlank()) "Запусти музыку в приложении или браузере" else "Название трека не передано плеером" }
-            }
-            handler.postDelayed(this, 1500)
-        }
-    }
-
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::templateHost.isInitialized && screenMode == "template") updateScreenModeVisibility()
     }
 
-    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); handler.removeCallbacks(mediaInfoTask); handler.post(mediaInfoTask) }
-    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); handler.removeCallbacks(mediaInfoTask); super.onPause() }
-    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); handler.removeCallbacks(mediaInfoTask); executor.shutdownNow(); super.onDestroy() }
+    override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); }
+    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); super.onPause() }
+    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
