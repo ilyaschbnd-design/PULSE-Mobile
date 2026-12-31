@@ -2439,7 +2439,7 @@ class MainActivity : AppCompatActivity() {
         val diskList = hw.optJSONArray("disks") ?: JSONArray()
         val gpu = if (gpuList.length() > 0) gpuList.optJSONObject(0) ?: JSONObject() else JSONObject()
         pcView.text = "${pc.optString("name", "Компьютер")}\nОС: ${pc.optString("os", "—")}\nАдрес: ${pc.optString("ip", "—")}:8765"
-        connectionView.text = "● Подключено к этому ПК\nID компьютера проверен\nПоследнее обновление: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("ru", "RU")).format(java.util.Date())}"
+        connectionView.text = "● Подключено к этому ПК\nID компьютера проверен\nПоследнее обновление: ${formatCurrentTime("h:mm:ss a", "HH:mm:ss")}"
         val media = data.optJSONObject("media") ?: JSONObject()
         if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
             val active = media.optBoolean("active", false)
