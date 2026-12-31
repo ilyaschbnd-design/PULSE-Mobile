@@ -7,6 +7,7 @@ plugins {
 android {
     namespace 'com.pccommandcenter.mobile'
     compileSdk 35
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'com.ilyaschbnd.pulse'
         minSdk 24
