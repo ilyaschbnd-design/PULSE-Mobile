@@ -34,10 +34,10 @@ jobs:
           test -s app/src/main/res/raw/eco_video.mp4
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
-      - name: Upload PULSE Mobile 1.1.22 APK
+      - name: Upload PULSE Mobile 1.1.23 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.1.22-debug
+          name: PULSE-Mobile-1.1.23-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
