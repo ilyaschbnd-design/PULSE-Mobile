@@ -1885,11 +1885,11 @@ class MainActivity : AppCompatActivity() {
                         label == "PULSE" || view.textSize >= 20f
                     view.setTextColor(if (preserveAccent) accent else if (view.textSize <= 10.5f) muted else textColor)
                 }
-                is LinearLayout -> {
+                is android.view.ViewGroup -> {
                     if (view !== rootLayout && view !== topBar && view !== navBar && view !== deviceStatusPanel &&
                         view !in themePanels) {
                         if (view.background != null) view.background = rounded(card, accent)
-                        else view.setBackgroundColor(Color.TRANSPARENT)
+                        else if (view is LinearLayout) view.setBackgroundColor(Color.TRANSPARENT)
                     }
                 }
             }
