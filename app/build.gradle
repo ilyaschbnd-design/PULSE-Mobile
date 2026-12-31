@@ -11,8 +11,8 @@ android {
         applicationId 'com.ilyaschbnd.pulse'
         minSdk 24
         targetSdk 35
-        versionCode 31
-        versionName '1.1.11'
+        versionCode 32
+        versionName '1.1.12'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
