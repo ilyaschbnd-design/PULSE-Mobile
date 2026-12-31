@@ -2462,7 +2462,7 @@ class MainActivity : AppCompatActivity() {
                 listOf(maker, part, capacity, speed).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
             }
         }
-        advancedRamView.text = (ramDetails + ramModuleLines.mapIndexed { i, line -> "Модуль ${i + 1}: $line" }).joinToString("\\n").ifBlank { "Нет данных об оперативной памяти" }
+        advancedRamView.text = (ramDetails + ramModuleLines.mapIndexed { i, line -> "Модуль ${i + 1}: $line" }).joinToString("\n").ifBlank { "Нет данных об оперативной памяти" }
         val diskDetails = (0 until diskList.length()).mapNotNull { i ->
             diskList.optJSONObject(i)?.let { disk ->
                 val name = disk.optString("model", disk.optString("name", "Накопитель ${i + 1}")).trim()
@@ -2472,7 +2472,7 @@ class MainActivity : AppCompatActivity() {
                 listOf(name, capacity, kind).filter { it.isNotBlank() }.joinToString(" · ")
             }
         }
-        advancedDiskView.text = if (diskDetails.isEmpty()) "Накопители не определены" else diskDetails.mapIndexed { i, line -> "${i + 1}. $line" }.joinToString("\\n")
+        advancedDiskView.text = if (diskDetails.isEmpty()) "Накопители не определены" else diskDetails.mapIndexed { i, line -> "${i + 1}. $line" }.joinToString("\n")
         val networkValue = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
         val disksValue = if (diskList.length() > 0) diskList.length().toString() + " DRIVES" else "Нет данных"
         val pcValue = pc.optString("name", "Нет подключения")
