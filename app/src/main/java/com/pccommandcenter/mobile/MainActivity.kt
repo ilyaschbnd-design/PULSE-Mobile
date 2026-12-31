@@ -2531,8 +2531,8 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
         val midX = w * .5f
         val midY = h * .53f
         val gap = w * .145f
-        val eyeW = (w * .27f).coerceAtMost(h * .72f)
-        val eyeH = h * .275f
+        val eyeW = (w * .30f).coerceAtMost(h * .82f)
+        val eyeH = h * .235f
 
         // Softly lit skin around the eyes, fading into the dark ECO screen.
         paint.shader = android.graphics.RadialGradient(midX, midY, maxOf(w, h) * .54f,
@@ -2552,17 +2552,17 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
             // Slightly lifted outer corner and tapered inner corner: natural almond eye shape.
             val eyeShape = Path().apply {
                 moveTo(left, cy + eyeH * .015f)
-                cubicTo(cx - eyeW*.30f, top - eyeH*.12f, cx + eyeW*.24f, top - eyeH*.12f, right, cy - eyeH*.015f)
-                cubicTo(cx + eyeW*.27f, bottom + eyeH*.055f, cx - eyeW*.25f, bottom + eyeH*.04f, left, cy + eyeH*.015f)
+                cubicTo(cx - eyeW*.34f, top - eyeH*.25f, cx + eyeW*.28f, top - eyeH*.22f, right, cy - eyeH*.035f)
+                cubicTo(cx + eyeW*.25f, bottom + eyeH*.015f, cx - eyeW*.27f, bottom + eyeH*.055f, left, cy + eyeH*.015f)
                 close()
             }
             val upperLid = Path().apply {
                 moveTo(left, cy)
-                cubicTo(cx-eyeW*.30f, top-eyeH*.13f, cx+eyeW*.24f, top-eyeH*.13f, right, cy-eyeH*.015f)
+                cubicTo(cx-eyeW*.34f, top-eyeH*.25f, cx+eyeW*.28f, top-eyeH*.22f, right, cy-eyeH*.035f)
             }
             val lowerLid = Path().apply {
                 moveTo(left, cy)
-                cubicTo(cx-eyeW*.25f, bottom+eyeH*.05f, cx+eyeW*.25f, bottom+eyeH*.06f, right, cy-eyeH*.015f)
+                cubicTo(cx-eyeW*.27f, bottom+eyeH*.055f, cx+eyeW*.25f, bottom+eyeH*.015f, right, cy-eyeH*.035f)
             }
 
             canvas.save()
@@ -2613,7 +2613,7 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
 
             // Layered blue iris: limbal ring, radial fibers, inner amber/ice ring.
             paint.shader = android.graphics.RadialGradient(irisX-irisR*.18f, irisY-irisR*.2f, irisR*1.45f,
-                intArrayOf(Color.rgb(137,207,244), Color.rgb(50,130,194), Color.rgb(15,57,104), Color.rgb(3,14,29)),
+                intArrayOf(Color.rgb(150,222,255), Color.rgb(45,151,238), Color.rgb(12,65,145), Color.rgb(2,12,35)),
                 floatArrayOf(0f,.34f,.78f,1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawCircle(irisX, irisY, irisR, paint)
             paint.shader = null
@@ -2648,11 +2648,11 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
             canvas.restore()
 
             // Upper crease and subtle lower waterline.
-            stroke.color = color(125, 12, 19, 30)
-            stroke.strokeWidth = 3.8f*density
+            stroke.color = color(245, 2, 4, 9)
+            stroke.strokeWidth = 5.2f*density
             canvas.drawPath(upperLid, stroke)
-            stroke.color = color(210, 30, 43, 58)
-            stroke.strokeWidth = 1.55f*density
+            stroke.color = color(245, 10, 13, 23)
+            stroke.strokeWidth = 2.2f*density
             canvas.drawPath(upperLid, stroke)
             stroke.color = color(150, 195, 207, 220)
             stroke.strokeWidth = 1.05f*density
@@ -2667,19 +2667,19 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
             canvas.drawPath(crease, stroke)
 
             // Individual tapered lashes, longer toward the outer corners.
-            for (lash in 0..22) {
-                val u = lash/22f
+            for (lash in 0..26) {
+                val u = lash/26f
                 val x = left + eyeW*u
                 val arch = 1f-kotlin.math.abs(2f*u-1f)
                 val y = cy-eyeH*(.07f + .15f*arch)
                 val outer = if (u > .5f) 1f else -1f
-                val len = (5f + 13f*arch + if(u>.72f) 4f else 0f)*density
+                val len = (7f + 16f*arch + if(u>.72f) 7f else 0f)*density
                 val path = Path().apply {
                     moveTo(x, y)
                     cubicTo(x+outer*len*.12f, y-len*.42f, x+outer*len*.62f, y-len*.78f, x+outer*len*.88f, y-len)
                 }
                 stroke.color = color(235, 5, 9, 17)
-                stroke.strokeWidth = (1.0f + arch*.55f)*density
+                stroke.strokeWidth = (1.35f + arch*.75f)*density
                 canvas.drawPath(path, stroke)
             }
             canvas.restore()
