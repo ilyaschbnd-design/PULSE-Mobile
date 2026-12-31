@@ -27,12 +27,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Download ECO background video
+        run: |
+          mkdir -p app/src/main/res/raw
+          curl --fail --location --retry 3 'https://github.com/user-attachments/assets/fd4adf1a-f2ab-4532-9bf3-26cc6e33fac8' --output app/src/main/res/raw/eco_video.mp4
+          test -s app/src/main/res/raw/eco_video.mp4
       - name: Build debug APK (no release signing required)
         run: gradle assembleDebug
-      - name: Upload PULSE Mobile 1.1.16 APK
+      - name: Upload PULSE Mobile 1.1.17 APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSE-Mobile-1.1.16-debug
+          name: PULSE-Mobile-1.1.17-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
