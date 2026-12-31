@@ -2180,7 +2180,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.1.9"))
+                    .put("app_version", "1.1.10"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -2368,7 +2368,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.1.8 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.1.10 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
