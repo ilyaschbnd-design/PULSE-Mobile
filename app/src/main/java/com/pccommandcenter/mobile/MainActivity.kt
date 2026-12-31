@@ -180,7 +180,9 @@ class MainActivity : AppCompatActivity() {
         "network" to "Сеть", "disks" to "Накопители", "pc" to "Компьютер"
     )
     private var selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
-    private var currentTheme = "dark"
+    private var currentTheme = "pulse"
+    private var currentDateFormat = "dd.MM.yyyy"
+    private lateinit var templateDateView: TextView
     private lateinit var rootLayout: LinearLayout
     private lateinit var topBar: LinearLayout
     private lateinit var navBar: LinearLayout
@@ -205,7 +207,8 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) { }
         }
         widgetConfigs = try { JSONObject(prefs.getString("screen_widget_config", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        currentTheme = prefs.getString("theme", "dark") ?: "dark"
+        currentTheme = (prefs.getString("theme", "pulse") ?: "pulse").let { if (it == "dark") "pulse" else it }
+        currentDateFormat = prefs.getString("date_format", "dd.MM.yyyy") ?: "dd.MM.yyyy"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 10, 14))
@@ -464,11 +467,22 @@ class MainActivity : AppCompatActivity() {
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
         val themeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("dark" to "Тёмная", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит", "white" to "Белая", "retro" to "Ретро").forEach { (id, label) ->
+        listOf("pulse" to "Pulse тема", "light" to "Светлая", "neon" to "Неон", "graphite" to "Графит", "white" to "Белая", "retro" to "Ретро").forEach { (id, label) ->
             themeRow.addView(smallButton(label) { applyTheme(id) }, LinearLayout.LayoutParams(dp(112), dp(44)).apply { rightMargin = dp(5) })
         }
         themeScroll.addView(themeRow)
         addPanel(themeScroll)
+        addCard("ФОРМАТ ДАТЫ", "Выбери, как дата будет отображаться в интерфейсе.")
+        val dateFormatRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("dd.MM.yyyy" to "31.12.2026", "yyyy-MM-dd" to "2026-12-31", "MM/dd/yyyy" to "12/31/2026", "d MMM yyyy" to "31 дек. 2026").forEach { (pattern, label) ->
+            dateFormatRow.addView(smallButton(label) {
+                currentDateFormat = pattern
+                prefs.edit().putString("date_format", pattern).apply()
+                updateTemplateDate()
+                Toast.makeText(this, "Формат даты: $label", Toast.LENGTH_SHORT).show()
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        }
+        addPanel(dateFormatRow)
         val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -867,8 +881,8 @@ class MainActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
         val timeDate = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.START; setPadding(dp(8), dp(4), dp(8), dp(4)) }
         val bigTime = TextView(this).apply { textSize = 62f; typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); setTextColor(Color.rgb(225,232,240)); text = "00:00" }
-        val date = TextView(this).apply {
-            text = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale("ru")).format(java.util.Date())
+        templateDateView = TextView(this).apply {
+            text = formatCurrentDate()
             textSize = 14f; setTextColor(Color.rgb(160,174,190))
         }
         weatherView = TextView(this).apply {
@@ -876,7 +890,7 @@ class MainActivity : AppCompatActivity() {
             maxLines = 2; setPadding(0, dp(5), 0, 0)
             setOnClickListener { requestWeatherLocation(true) }
         }
-        timeDate.addView(bigTime); timeDate.addView(date); timeDate.addView(weatherView)
+        timeDate.addView(bigTime); timeDate.addView(templateDateView); timeDate.addView(weatherView)
         header.addView(timeDate, LinearLayout.LayoutParams(0, -1, .82f))
         // Компактная карточка плеера: источник, трек и отдельные круглые кнопки.
         val music = LinearLayout(this).apply {
@@ -1823,40 +1837,67 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyTheme(theme: String) {
-        currentTheme = theme
-        prefs.edit().putString("theme", theme).apply()
-        val colors = when (theme) {
-            "light", "white" -> Triple(Color.rgb(18,22,28), Color.rgb(29,35,43), Color.rgb(135,175,205))
-            "neon" -> Triple(Color.rgb(10,17,23), Color.rgb(22,32,39), Color.rgb(75,190,170))
-            "graphite" -> Triple(Color.rgb(15,18,23), Color.rgb(28,33,40), Color.rgb(155,170,188))
-            "retro" -> Triple(Color.rgb(23,22,20), Color.rgb(36,33,29), Color.rgb(180,145,100))
-            else -> Triple(Color.rgb(12,16,22), Color.rgb(23,29,37), Color.rgb(100,165,205))
+        currentTheme = if (theme == "dark") "pulse" else theme
+        prefs.edit().putString("theme", currentTheme).apply()
+        val palette = when (currentTheme) {
+            "light" -> listOf(Color.rgb(239,243,248), Color.rgb(255,255,255), Color.rgb(225,232,240), Color.rgb(30,42,56), Color.rgb(93,108,126), Color.rgb(30,125,190), Color.rgb(226,235,244))
+            "white" -> listOf(Color.WHITE, Color.WHITE, Color.rgb(242,245,249), Color.rgb(25,34,46), Color.rgb(105,116,130), Color.rgb(35,120,190), Color.rgb(232,238,245))
+            "neon" -> listOf(Color.rgb(4,13,18), Color.rgb(8,25,31), Color.rgb(12,38,43), Color.rgb(220,255,249), Color.rgb(115,170,165), Color.rgb(0,235,190), Color.rgb(8,48,53))
+            "graphite" -> listOf(Color.rgb(17,20,25), Color.rgb(25,30,37), Color.rgb(34,40,49), Color.rgb(226,232,240), Color.rgb(145,157,174), Color.rgb(155,180,205), Color.rgb(42,49,59))
+            "retro" -> listOf(Color.rgb(28,24,20), Color.rgb(39,33,27), Color.rgb(51,42,33), Color.rgb(242,224,194), Color.rgb(180,157,126), Color.rgb(220,166,94), Color.rgb(62,48,35))
+            else -> listOf(Color.rgb(8,10,14), Color.rgb(16,20,27), Color.rgb(17,21,28), Color.rgb(222,228,237), Color.rgb(148,160,178), Color.rgb(72,190,255), Color.rgb(29,36,45))
         }
-        if (::rootLayout.isInitialized) {
-            rootLayout.setBackgroundColor(colors.first)
-            refreshThemeTree(rootLayout)
+        val background = palette[0]
+        val surface = palette[1]
+        val card = palette[2]
+        val textColor = palette[3]
+        val muted = palette[4]
+        val accent = palette[5]
+        val buttonFill = palette[6]
+        rootLayout.setBackgroundColor(background)
+        topBar.setBackgroundColor(surface)
+        navBar.setBackgroundColor(surface)
+        deviceStatusPanel.setBackgroundColor(surface)
+        pages.values.forEach { it.setBackgroundColor(background) }
+        themePanels.forEach { it.background = rounded(card, accent) }
+        fun paintTree(view: View) {
+            when (view) {
+                is Button -> {
+                    view.setTextColor(textColor)
+                    view.background = rounded(buttonFill, accent)
+                }
+                is TextView -> {
+                    val label = view.text?.toString().orEmpty()
+                    val preserveAccent = view === clockView || view === keepAwakeIndicator ||
+                        label == "PULSE" || view.textSize >= 20f
+                    view.setTextColor(if (preserveAccent) accent else if (view.textSize <= 10.5f) muted else textColor)
+                }
+                is LinearLayout -> {
+                    if (view !== rootLayout && view !== topBar && view !== navBar && view !== deviceStatusPanel &&
+                        view !in themePanels && view.background == null) view.setBackgroundColor(Color.TRANSPARENT)
+                }
+            }
+            if (view is android.view.ViewGroup) for (i in 0 until view.childCount) paintTree(view.getChildAt(i))
         }
-        if (::topBar.isInitialized) topBar.setBackgroundColor(colors.second)
-        if (::navBar.isInitialized) navBar.setBackgroundColor(colors.second)
-        if (::deviceStatusPanel.isInitialized) deviceStatusPanel.setBackgroundColor(colors.second)
-        if (::topBar.isInitialized && topBar.childCount > 0) (topBar.getChildAt(0) as? TextView)?.setTextColor(colors.third)
-        if (::clockView.isInitialized) clockView.setTextColor(colors.third)
-        if (::keepAwakeIndicator.isInitialized) {
-            keepAwakeIndicator.setTextColor(colors.third)
-            keepAwakeIndicator.background = rounded(Color.rgb(Color.red(colors.third) / 9, Color.green(colors.third) / 9, Color.blue(colors.third) / 9), colors.third)
-        }
-        val panelStroke = when (theme) { "neon" -> Color.rgb(0,180,155); "graphite" -> Color.rgb(90,102,118); "retro" -> Color.rgb(145,105,55); "light", "white" -> Color.rgb(205,214,225); else -> Color.rgb(42,53,68) }
-        themePanels.forEach { panel -> panel.background = rounded(colors.second, panelStroke) }
-        tabButtons.forEach { (name, item) ->
-            (item.getChildAt(0) as? TextView)?.setTextColor(if (name == currentPageKey) colors.third else if (theme == "light" || theme == "white") Color.rgb(90,105,125) else Color.rgb(155,166,182))
-            (item.getChildAt(1) as? TextView)?.setTextColor(if (name == currentPageKey) colors.third else if (theme == "light" || theme == "white") Color.rgb(90,105,125) else Color.rgb(155,166,182))
-        }
+        paintTree(rootLayout)
+        themePanels.forEach { it.background = rounded(card, accent) }
         if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
         if (::componentPreviewHolder.isInitialized) rebuildSettingsPreview()
         if (::templateHost.isInitialized && screenMode == "template" && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) buildTemplatePages()
-        window.statusBarColor = colors.first
-        window.navigationBarColor = colors.first
-        Toast.makeText(this, "Тема: " + when(theme) { "light" -> "Светлая"; "white" -> "Белая"; "neon" -> "Неон"; "graphite" -> "Графит"; "retro" -> "Ретро"; else -> "Тёмная" }, Toast.LENGTH_SHORT).show()
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        val label = when (currentTheme) {
+            "light" -> "Светлая"; "white" -> "Белая"; "neon" -> "Неон"
+            "graphite" -> "Графит"; "retro" -> "Ретро"; else -> "Pulse тема"
+        }
+        Toast.makeText(this, "Тема: $label", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun formatCurrentDate(): String =
+        java.text.SimpleDateFormat(currentDateFormat, java.util.Locale("ru", "RU")).format(java.util.Date())
+
+    private fun updateTemplateDate() {
+        if (::templateDateView.isInitialized) templateDateView.text = formatCurrentDate()
     }
 
     private fun showPage(key: String) {
@@ -2051,7 +2092,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(75,190,170); "graphite" -> Color.rgb(155,170,188); "retro" -> Color.rgb(180,145,100); "light" -> Color.rgb(120,165,195); "white" -> Color.rgb(135,175,205); else -> Color.rgb(100,165,205) }
+    private fun themeAccent(): Int = when (currentTheme) { "neon" -> Color.rgb(0,235,190); "graphite" -> Color.rgb(155,180,205); "retro" -> Color.rgb(220,166,94); "light" -> Color.rgb(30,125,190); "white" -> Color.rgb(35,120,190); else -> Color.rgb(72,190,255) }
 
     private fun smallButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
