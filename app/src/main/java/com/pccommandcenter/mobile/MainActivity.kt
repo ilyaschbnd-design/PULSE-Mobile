@@ -63,7 +63,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var welcomeView: LinearLayout
     private val clockTask = object : Runnable {
         override fun run() {
-            if (::clockView.isInitialized) clockView.text = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            if (::clockView.isInitialized) clockView.text = now
+            if (::ecoClock.isInitialized) ecoClock.text = now
             handler.postDelayed(this, 1000)
         }
     }
@@ -77,6 +79,10 @@ class MainActivity : AppCompatActivity() {
     private var currentPcId = ""
     private var pcConnected = false
     private var currentPageKey = "home"
+    private var ecoEnabled = false
+    private lateinit var ecoOverlay: FrameLayout
+    private lateinit var ecoClock: TextView
+    private lateinit var ecoButton: TextView
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         val value = result.contents
@@ -101,6 +107,12 @@ class MainActivity : AppCompatActivity() {
         buildInterface()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (ecoEnabled) {
+                    ecoEnabled = false
+                    updateEcoOverlay()
+                    updateEcoButton()
+                    return
+                }
                 if (currentPageKey == "screen") {
                     if (isTileArrangeMode) finishTileArrangeMode(false)
                     showPage("home")
@@ -317,6 +329,17 @@ class MainActivity : AppCompatActivity() {
         // Главная — только компактные плитки основных показателей.
         content = page("home")
         addPageHeading("МОНИТОРИНГ")
+        ecoButton = TextView(this).apply {
+            text = "◉   ECO  ·  НОЧНОЙ РЕЖИМ"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(132, 196, 232))
+            setPadding(dp(18), dp(17), dp(18), dp(17))
+            background = GradientDrawable().apply { setColor(Color.rgb(12, 24, 36)); setStroke(dp(1), Color.rgb(35, 91, 126)); cornerRadius = dp(18).toFloat() }
+            setOnClickListener { toggleEco() }
+        }
+        addPanel(ecoButton)
         addMetricGrid(listOf(
             "cpu" to "CPU · Загрузка", "cpu_temp" to "CPU · Температура",
             "cpu_voltage" to "CPU · Напряжение", "gpu" to "GPU · Загрузка",
@@ -500,10 +523,70 @@ class MainActivity : AppCompatActivity() {
         root.addView(welcomeView, LinearLayout.LayoutParams(-1, 0, 1f))
         welcomeView.visibility = View.GONE
         setContentView(root)
+        buildEcoOverlay()
         showPage("home")
         showSettingsSection(true)
         rebuildScreenTiles()
         applyTheme(currentTheme)
+    }
+
+    private fun buildEcoOverlay() {
+        val decor = window.decorView as android.view.ViewGroup
+        ecoOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(4, 6, 11))
+            visibility = View.GONE
+            isClickable = true
+            addView(CosmicEyesView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
+        }
+        ecoClock = TextView(this).apply {
+            text = "00:00"; textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(145, 190, 218)); gravity = Gravity.CENTER
+            setPadding(dp(15), dp(9), dp(15), dp(9))
+            background = GradientDrawable().apply { setColor(Color.argb(105, 13, 23, 35)); setStroke(dp(1), Color.argb(105, 65, 111, 145)); cornerRadius = dp(12).toFloat() }
+            elevation = dp(5).toFloat()
+        }
+        ecoOverlay.addView(ecoClock, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(18); topMargin = dp(18) })
+        decor.addView(ecoOverlay, android.view.ViewGroup.LayoutParams(-1, -1))
+    }
+
+    private fun toggleEco() {
+        ecoEnabled = !ecoEnabled
+        updateEcoButton()
+        updateEcoOverlay()
+        if (ecoEnabled && resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+            Toast.makeText(this, "ECO активирован. Заставка включится в альбомном режиме.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateEcoButton() {
+        if (!::ecoButton.isInitialized) return
+        ecoButton.text = if (ecoEnabled) "◉   ECO ВКЛЮЧЁН  ·  ОЖИДАЮ АЛЬБОМНЫЙ РЕЖИМ" else "◉   ECO  ·  НОЧНОЙ РЕЖИМ"
+        ecoButton.setTextColor(if (ecoEnabled) Color.rgb(105, 222, 245) else Color.rgb(132, 196, 232))
+        ecoButton.background = GradientDrawable().apply {
+            setColor(if (ecoEnabled) Color.rgb(10, 34, 43) else Color.rgb(12, 24, 36))
+            setStroke(dp(if (ecoEnabled) 2 else 1), if (ecoEnabled) Color.rgb(48, 151, 174) else Color.rgb(35, 91, 126))
+            cornerRadius = dp(18).toFloat()
+        }
+        ecoButton.animate().cancel()
+        ecoButton.scaleX = .96f; ecoButton.scaleY = .96f; ecoButton.alpha = .82f
+        ecoButton.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).start()
+    }
+
+    private fun updateEcoOverlay() {
+        if (!::ecoOverlay.isInitialized) return
+        val active = ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        ecoOverlay.visibility = if (active) View.VISIBLE else View.GONE
+        val insets = WindowCompat.getInsetsController(window, window.decorView)
+        if (active) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            insets.hide(WindowInsetsCompat.Type.systemBars())
+            insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            if (currentPageKey != "screen") window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            WindowCompat.setDecorFitsSystemWindows(window, currentPageKey != "screen")
+            if (currentPageKey != "screen") insets.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     private fun addPageHeading(value: String) {
@@ -1651,6 +1734,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPage(key: String) {
+        if (ecoEnabled && key != "home") { ecoEnabled = false; updateEcoOverlay(); updateEcoButton() }
         currentPageKey = key
         WindowCompat.setDecorFitsSystemWindows(window, key != "screen")
         val windowParams = window.attributes
@@ -2265,6 +2349,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::templateHost.isInitialized && screenMode == "template") updateScreenModeVisibility()
+        if (::ecoOverlay.isInitialized) updateEcoOverlay()
     }
 
     override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); }
@@ -2275,6 +2360,57 @@ class MainActivity : AppCompatActivity() {
 class PulseCaptureActivity : CaptureActivity()
 
 
+
+private class CosmicEyesView(context: android.content.Context) : View(context) {
+    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val irisPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pupilPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = resources.displayMetrics.density * 1.5f; color = Color.argb(75, 92, 161, 206) }
+    private val density = resources.displayMetrics.density
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        canvas.drawColor(Color.rgb(4, 6, 11))
+        val t = android.os.SystemClock.uptimeMillis() / 1000f
+        val gazeX = sin(t * .34f) * .34f + sin(t * .13f) * .12f
+        val gazeY = sin(t * .21f + .8f) * .12f
+        val centerX = w / 2f; val centerY = h * .53f
+        val eyeGap = w * .145f
+        val eyeW = (w * .245f).coerceAtMost(h * .66f)
+        val eyeH = h * .31f
+        for (side in -1..1 step 2) {
+            val cx = centerX + side * eyeGap
+            val cy = centerY + sin(t * .25f + side) * h * .008f
+            val shape = android.graphics.RectF(cx - eyeW/2f, cy - eyeH/2f, cx + eyeW/2f, cy + eyeH/2f)
+            eyePaint.shader = android.graphics.RadialGradient(cx, cy, eyeW * .75f,
+                intArrayOf(Color.rgb(27, 62, 91), Color.rgb(10, 20, 34), Color.rgb(5, 9, 16)), floatArrayOf(.05f, .62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawOval(shape, eyePaint); eyePaint.shader = null
+            canvas.drawOval(shape, outlinePaint)
+            val ix = cx + gazeX * eyeW * .38f; val iy = cy + gazeY * eyeH * .65f
+            val radius = eyeH * .34f
+            glowPaint.shader = android.graphics.RadialGradient(ix, iy, radius * 2.2f,
+                intArrayOf(Color.argb(55, 42, 153, 226), Color.argb(0, 20, 80, 140)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(ix, iy, radius * 2.2f, glowPaint); glowPaint.shader = null
+            irisPaint.shader = android.graphics.RadialGradient(ix - radius*.2f, iy - radius*.25f, radius*1.35f,
+                intArrayOf(Color.rgb(118, 207, 255), Color.rgb(35, 112, 184), Color.rgb(8, 29, 59)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(ix, iy, radius, irisPaint); irisPaint.shader = null
+            val slit = Path().apply {
+                moveTo(ix, iy - radius*.72f)
+                cubicTo(ix + radius*.42f, iy - radius*.2f, ix + radius*.34f, iy + radius*.52f, ix, iy + radius*.7f)
+                cubicTo(ix - radius*.34f, iy + radius*.52f, ix - radius*.42f, iy - radius*.2f, ix, iy - radius*.72f)
+                close()
+            }
+            pupilPaint.color = Color.rgb(2, 8, 18); canvas.drawPath(slit, pupilPaint)
+            pupilPaint.color = Color.argb(190, 118, 213, 255); pupilPaint.style = Paint.Style.STROKE; pupilPaint.strokeWidth = density
+            canvas.drawPath(slit, pupilPaint); pupilPaint.style = Paint.Style.FILL
+            pupilPaint.color = Color.argb(170, 214, 240, 255)
+            canvas.drawCircle(ix - radius*.28f, iy - radius*.32f, radius*.075f, pupilPaint)
+        }
+        postInvalidateDelayed(42)
+    }
+}
 
 private class BatteryIconView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
