@@ -68,10 +68,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var welcomeView: LinearLayout
     private val clockTask = object : Runnable {
         override fun run() {
-            val now = formatCurrentTime("h:mm:ss a", "HH:mm:ss")
+            val now = formatCurrentTime("h:mm a", "HH:mm")
             if (::clockView.isInitialized) clockView.text = now
             if (::ecoClock.isInitialized) ecoClock.text = now
-            handler.postDelayed(this, 1000)
+            handler.postDelayed(this, 60_000)
         }
     }
     private lateinit var pcView: TextView
@@ -774,7 +774,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.rgb(17, 23, 32), Color.rgb(38, 53, 70))
+            background = rounded(if (currentTheme == "light") Color.WHITE else if (currentTheme == "white") Color.rgb(248,250,252) else Color.rgb(17, 23, 32), if (currentTheme == "light" || currentTheme == "white") Color.rgb(225,232,240) else Color.rgb(38, 53, 70))
         }
         val title = TextView(this).apply {
             text = label; textSize = 10f; setTextColor(Color.rgb(145, 164, 184))
@@ -1335,7 +1335,7 @@ class MainActivity : AppCompatActivity() {
         componentPreviewHolder = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(2))
-            background = rounded(if (currentTheme == "light") Color.rgb(238,242,247) else Color.rgb(8,10,14), if (currentTheme == "light") Color.rgb(205,214,225) else Color.rgb(42,53,68))
+            background = GradientDrawable().apply { setColor(if (currentTheme == "light" || currentTheme == "white") Color.rgb(245,248,252) else Color.rgb(8,10,14)); cornerRadius = dp(12).toFloat() }
         }
         componentConfigHolder.addView(componentPreviewHolder, LinearLayout.LayoutParams(-1, -2))
         rebuildSettingsPreview()
@@ -1762,7 +1762,7 @@ class MainActivity : AppCompatActivity() {
             "gradient" -> Color.rgb(20, 42, 68)
             "matrix" -> Color.rgb(5, 24, 17)
             "amber" -> Color.rgb(38, 27, 10)
-            else -> when (currentTheme) { "light", "white" -> Color.rgb(29,35,43); "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) }
+            else -> when (currentTheme) { "light" -> Color.rgb(255,255,255); "white" -> Color.rgb(248,250,252); "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) }
         }
         val stroke = when (style) {
             "minimal" -> Color.TRANSPARENT
@@ -1799,7 +1799,7 @@ class MainActivity : AppCompatActivity() {
                 "neon" -> Color.rgb(90, 235, 205)
                 "matrix" -> Color.rgb(80, 255, 135)
                 "amber" -> Color.rgb(255, 190, 80)
-                else -> when (currentTheme) { "light", "white" -> Color.rgb(80,95,115); "neon" -> Color.rgb(0,220,185); "graphite" -> Color.rgb(185,195,208); "retro" -> Color.rgb(220,190,140); else -> Color.rgb(145,164,184) }
+                else -> when (currentTheme) { "light" -> Color.rgb(105,120,138); "white" -> Color.rgb(95,108,124); "neon" -> Color.rgb(0,220,185); "graphite" -> Color.rgb(185,195,208); "retro" -> Color.rgb(220,190,140); else -> Color.rgb(145,164,184) }
             })
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f
         }
@@ -1810,7 +1810,7 @@ class MainActivity : AppCompatActivity() {
                 "neon" -> Color.rgb(85, 245, 220)
                 "matrix" -> Color.rgb(100, 255, 140)
                 "amber" -> Color.rgb(255, 190, 80)
-                else -> when (currentTheme) { "light", "white" -> Color.rgb(190,205,220); "neon" -> Color.rgb(175,210,205); "graphite" -> Color.rgb(195,205,215); "retro" -> Color.rgb(205,180,145); else -> Color.rgb(185,205,220) }
+                else -> when (currentTheme) { "light" -> Color.rgb(35,52,70); "white" -> Color.rgb(25,34,46); "neon" -> Color.rgb(175,210,205); "graphite" -> Color.rgb(195,205,215); "retro" -> Color.rgb(205,180,145); else -> Color.rgb(185,205,220) }
             })
             setPadding(0, dp(5), 0, 0); maxLines = 2
         }
@@ -1872,7 +1872,7 @@ class MainActivity : AppCompatActivity() {
         navBar.setBackgroundColor(surface)
         deviceStatusPanel.setBackgroundColor(surface)
         pages.values.forEach { it.setBackgroundColor(background) }
-        themePanels.forEach { it.background = rounded(card, accent) }
+        themePanels.forEach { it.background = GradientDrawable().apply { setColor(card); cornerRadius = dp(13).toFloat() } }
         fun paintTree(view: View) {
             when (view) {
                 is Button -> {
@@ -1887,9 +1887,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 is android.view.ViewGroup -> {
                     if (view !== rootLayout && view !== topBar && view !== navBar && view !== deviceStatusPanel &&
-                        view !in themePanels) {
-                        if (view.background != null) view.background = rounded(card, accent)
-                        else if (view is LinearLayout) view.setBackgroundColor(Color.TRANSPARENT)
+                        view !in themePanels && view.background != null) {
+                        view.background = GradientDrawable().apply {
+                            setColor(card)
+                            cornerRadius = dp(13).toFloat()
+                        }
                     }
                 }
             }
@@ -1920,7 +1922,7 @@ class MainActivity : AppCompatActivity() {
         java.text.SimpleDateFormat(if (currentTimeFormat == "12") format12 else format24, java.util.Locale.US).format(java.util.Date())
 
     private fun updateAllClocks() {
-        val now = formatCurrentTime("h:mm:ss a", "HH:mm:ss")
+        val now = formatCurrentTime("h:mm a", "HH:mm")
         if (::clockView.isInitialized) clockView.text = now
         if (::ecoClock.isInitialized) ecoClock.text = now
     }
@@ -2072,7 +2074,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = rounded(Color.rgb(17, 21, 28), Color.rgb(42, 48, 59))
+            background = rounded(if (currentTheme == "light") Color.WHITE else if (currentTheme == "white") Color.rgb(248,250,252) else Color.rgb(17, 21, 28), if (currentTheme == "light" || currentTheme == "white") Color.rgb(225,232,240) else Color.rgb(42, 48, 59))
         }
         val heading = sectionTitle(title)
         val body = TextView(this).apply {
@@ -2133,7 +2135,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rounded(fill: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(fill); setStroke(dp(1), stroke); cornerRadius = dp(13).toFloat()
+        setColor(fill); cornerRadius = dp(13).toFloat()
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -2439,7 +2441,7 @@ class MainActivity : AppCompatActivity() {
         val diskList = hw.optJSONArray("disks") ?: JSONArray()
         val gpu = if (gpuList.length() > 0) gpuList.optJSONObject(0) ?: JSONObject() else JSONObject()
         pcView.text = "${pc.optString("name", "Компьютер")}\nОС: ${pc.optString("os", "—")}\nАдрес: ${pc.optString("ip", "—")}:8765"
-        connectionView.text = "● Подключено к этому ПК\nID компьютера проверен\nПоследнее обновление: ${formatCurrentTime("h:mm:ss a", "HH:mm:ss")}"
+        connectionView.text = "● Подключено к этому ПК\nID компьютера проверен\nПоследнее обновление: ${formatCurrentTime("h:mm a", "HH:mm")}"
         val media = data.optJSONObject("media") ?: JSONObject()
         if (::mediaSourceView.isInitialized && ::mediaTrackView.isInitialized) {
             val active = media.optBoolean("active", false)
