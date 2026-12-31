@@ -1755,16 +1755,16 @@ class MainActivity : AppCompatActivity() {
         val style = widgetOption(id, "style", "classic")
         val scale = widgetConfig(id).optInt("scale", 100).coerceIn(70, 250) / 100f
         val sizeFactor = when (widgetOption(id, "size", "normal")) { "small" -> 0.78f; "large" -> 1.12f; else -> 1f }
-        val fill = when (style) {
+        val fill = if (currentTheme == "light") Color.WHITE else if (currentTheme == "white") Color.rgb(248,250,252) else when (style) {
             "minimal", "outline" -> Color.TRANSPARENT
             "neon" -> Color.rgb(5, 32, 38)
             "glass" -> Color.argb(170, 30, 52, 72)
             "gradient" -> Color.rgb(20, 42, 68)
             "matrix" -> Color.rgb(5, 24, 17)
             "amber" -> Color.rgb(38, 27, 10)
-            else -> when (currentTheme) { "light" -> Color.rgb(255,255,255); "white" -> Color.rgb(248,250,252); "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) }
+            else -> when (currentTheme) { "neon" -> Color.rgb(20,34,39); "graphite" -> Color.rgb(31,36,43); "retro" -> Color.rgb(42,36,29); else -> Color.rgb(24,31,40) }
         }
-        val stroke = when (style) {
+        val stroke = if (currentTheme == "light" || currentTheme == "white") Color.rgb(225,232,240) else when (style) {
             "minimal" -> Color.TRANSPARENT
             "neon" -> Color.rgb(0, 255, 205)
             "glass" -> Color.rgb(95, 175, 225)
@@ -1772,7 +1772,7 @@ class MainActivity : AppCompatActivity() {
             "outline" -> Color.rgb(72, 190, 255)
             "matrix" -> Color.rgb(45, 220, 110)
             "amber" -> Color.rgb(240, 170, 55)
-            else -> when (currentTheme) { "light", "white" -> Color.rgb(205,214,225); "neon" -> Color.rgb(0,150,130); "graphite" -> Color.rgb(85,96,110); "retro" -> Color.rgb(175,135,80); else -> Color.rgb(38,53,70) }
+            else -> when (currentTheme) { "neon" -> Color.rgb(0,150,130); "graphite" -> Color.rgb(85,96,110); "retro" -> Color.rgb(175,135,80); else -> Color.rgb(38,53,70) }
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1898,7 +1898,7 @@ class MainActivity : AppCompatActivity() {
             if (view is android.view.ViewGroup) for (i in 0 until view.childCount) paintTree(view.getChildAt(i))
         }
         paintTree(rootLayout)
-        themePanels.forEach { it.background = rounded(card, accent) }
+        themePanels.forEach { it.background = GradientDrawable().apply { setColor(card); cornerRadius = dp(13).toFloat() } }
         if (::screenWidgetHolder.isInitialized) rebuildScreenTiles()
         if (::componentPreviewHolder.isInitialized) rebuildSettingsPreview()
         if (::templateHost.isInitialized && screenMode == "template" && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) buildTemplatePages()
