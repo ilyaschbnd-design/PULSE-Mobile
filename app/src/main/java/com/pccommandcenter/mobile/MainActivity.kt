@@ -383,7 +383,10 @@ class MainActivity : AppCompatActivity() {
             }
             addPanel(line)
         }
-        addCard("ПОДКЛЮЧЕНИЕ", "Команды отправляются на выбранный компьютер через локальную сеть.")
+        val controlConnectionFolder = addSettingsFolder("ПОДКЛЮЧЕНИЕ", "Сопряжение телефона с компьютером")
+        content = controlConnectionFolder
+        addPanel(smallButton("Сканировать QR") { startScanner() })
+        addPanel(smallButton("Отключить ПК") { disconnect() })
 
         // Мой экран — только плитки мониторинга.
         content = page("screen")
@@ -502,13 +505,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        content = generalSettingsContent
-        val connectionFolder = addSettingsFolder("ПОДКЛЮЧЕНИЕ", "Сопряжение телефона с компьютером")
-        content = connectionFolder
-        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        addPanel(smallButton("Сканировать QR") { startScanner() })
-        addPanel(smallButton("Отключить ПК") { disconnect() })
-        // О центре — информация разложена по отдельным раскрывающимся подразделам.
+        // О центре — все подразделы находятся на одной странице.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
 
@@ -532,18 +529,18 @@ class MainActivity : AppCompatActivity() {
         val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid: ${Build.VERSION.RELEASE}\\nSDK: ${Build.VERSION.SDK_INT}\\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\nБатарея: $batteryText\\nСеть: $networkText"
         addCard("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ", deviceInfo)
 
-        content = page("about")
+        content = pages["about"]!!
         val pcFolder = addSettingsFolder("О КОМПЬЮТЕРЕ", "Сведения о ПК и установленных комплектующих")
         content = pcFolder
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
 
-        content = page("about")
+        content = pages["about"]!!
         val connectionAboutFolder = addSettingsFolder("ПОДКЛЮЧЕНИЕ", "Состояние связи телефона с PULSE Desktop")
         content = connectionAboutFolder
         connectionView = addCard("СТАТУС ПОДКЛЮЧЕНИЯ", "Отсканируй QR-код компьютера.")
 
-        content = page("about")
+        content = pages["about"]!!
         val projectFolder = addSettingsFolder("О ПРОЕКТЕ", "Что такое PULSE и ссылки на исходный код")
         content = projectFolder
         addCard("PULSE", "PULSE — система мониторинга и управления компьютером. Мобильное приложение работает вместе с PULSE Desktop по локальной сети.")
@@ -554,7 +551,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Desktop")))
         })
 
-        content = page("about")
+        content = pages["about"]!!
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
