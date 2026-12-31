@@ -1886,6 +1886,10 @@ class MainActivity : AppCompatActivity() {
         if (::templateHost.isInitialized && screenMode == "template" && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) buildTemplatePages()
         window.statusBarColor = background
         window.navigationBarColor = background
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = currentTheme == "light" || currentTheme == "white"
+            isAppearanceLightNavigationBars = currentTheme == "light" || currentTheme == "white"
+        }
         val label = when (currentTheme) {
             "light" -> "Светлая"; "white" -> "Белая"; "neon" -> "Неон"
             "graphite" -> "Графит"; "retro" -> "Ретро"; else -> "Pulse тема"
@@ -1935,7 +1939,7 @@ class MainActivity : AppCompatActivity() {
             insets.show(WindowInsetsCompat.Type.statusBars())
         }
         tabButtons.forEach { (name, item) ->
-            val color = if (name == key) Color.rgb(72, 190, 255) else Color.rgb(155, 166, 182)
+            val color = if (name == key) themeAccent() else if (currentTheme == "light" || currentTheme == "white") Color.rgb(90,105,125) else Color.rgb(155,166,182)
             for (i in 0 until item.childCount) (item.getChildAt(i) as? TextView)?.setTextColor(color)
         }
     }
