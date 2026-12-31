@@ -25,6 +25,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
+import android.widget.VideoView
 import android.view.View
 import android.widget.Button
 import android.widget.CalendarView
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private var currentPageKey = "home"
     private var ecoEnabled = false
     private lateinit var ecoOverlay: FrameLayout
+    private lateinit var ecoVideo: VideoView
     private lateinit var ecoClock: TextView
     private lateinit var ecoButton: TextView
 
@@ -539,8 +541,17 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.rgb(4, 6, 11))
             visibility = View.GONE
             isClickable = true
-            addView(CosmicEyesView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
         }
+        ecoVideo = VideoView(this).apply {
+            setBackgroundColor(Color.rgb(4, 6, 11))
+            setVideoURI(Uri.parse("android.resource://" + packageName + "/" + R.raw.eco_video))
+            setOnPreparedListener { player ->
+                player.isLooping = true
+                player.setVolume(0f, 0f)
+                if (ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) start()
+            }
+        }
+        ecoOverlay.addView(ecoVideo, FrameLayout.LayoutParams(-1, -1))
         ecoClock = TextView(this).apply {
             text = "12:00 AM"; textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -596,6 +607,7 @@ class MainActivity : AppCompatActivity() {
         if (!::ecoOverlay.isInitialized) return
         val active = ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         ecoOverlay.visibility = if (active) View.VISIBLE else View.GONE
+        if (active) { if (!ecoVideo.isPlaying) ecoVideo.start() } else if (ecoVideo.isPlaying) ecoVideo.pause()
         if (active) {
             // Battery broadcasts are sticky; read the current level immediately on ECO entry.
             val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -2427,179 +2439,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); }
-    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); super.onPause() }
+    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); if (::ecoVideo.isInitialized && ecoVideo.isPlaying) ecoVideo.pause(); super.onPause() }
     override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); chargeSpeech?.stop(); chargeSpeech?.shutdown(); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
 
 
-
-private class CosmicEyesView(context: android.content.Context) : View(context) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val d = resources.displayMetrics.density
-    private fun c(a:Int,r:Int,g:Int,b:Int)=Color.argb(a,r,g,b)
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w=width.toFloat(); val h=height.toFloat()
-        val t=android.os.SystemClock.uptimeMillis()/1000f
-        canvas.drawColor(Color.rgb(5,6,11))
-
-        // Deep, cinematic skin plane: a close crop around the eyes, not a full face.
-        p.shader=android.graphics.LinearGradient(0f,h*.12f,w,h*.95f,
-            intArrayOf(Color.rgb(17,18,27),Color.rgb(89,67,70),Color.rgb(45,37,44),Color.rgb(12,13,20)),
-            null,android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawRect(0f,h*.15f,w,h,p); p.shader=null
-        p.shader=android.graphics.RadialGradient(w*.5f,h*.52f,w*.72f,
-            intArrayOf(c(70,199,179,174),c(28,92,105,131),Color.TRANSPARENT),
-            null,android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawRect(0f,0f,w,h,p); p.shader=null
-
-        // Dark chestnut hair cap and separated, sharp anime bangs.
-        val hair=Path().apply {
-            moveTo(-w*.08f,h*.32f); lineTo(-w*.05f,-h*.08f)
-            cubicTo(w*.18f,-h*.22f,w*.38f,-h*.13f,w*.5f,h*.035f)
-            cubicTo(w*.65f,-h*.12f,w*.88f,-h*.2f,w*1.06f,-h*.03f)
-            lineTo(w*1.08f,h*.35f); lineTo(w*.94f,h*.26f); lineTo(w*.84f,h*.43f)
-            lineTo(w*.76f,h*.25f); lineTo(w*.65f,h*.47f); lineTo(w*.57f,h*.27f)
-            lineTo(w*.5f,h*.46f); lineTo(w*.42f,h*.25f); lineTo(w*.31f,h*.44f)
-            lineTo(w*.23f,h*.26f); lineTo(w*.12f,h*.43f); close()
-        }
-        p.shader=android.graphics.LinearGradient(0f,0f,w*.7f,h*.42f,
-            intArrayOf(Color.rgb(5,5,8),Color.rgb(42,27,25),Color.rgb(12,9,12)),
-            null,android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawPath(hair,p); p.shader=null
-
-        // Individual strands drift subtly, keeping the hairstyle alive.
-        for(i in 0..34) {
-            val u=i/34f
-            val sx=w*(u*1.04f-.02f)
-            val ex=w*(.08f+u*.84f)
-            val ey=h*(.25f+(i%5)*.032f)+kotlin.math.sin(t*.7f+i*.4f)*h*.003f
-            val strand=Path().apply { moveTo(sx,-h*.03f); cubicTo(sx+w*.02f,h*.08f,ex-w*.02f,h*.12f,ex,ey) }
-            line.color=c(105+(i%4)*20,112+(i%3)*17,76+(i%3)*10,67+(i%2)*8)
-            line.strokeWidth=(.65f+(i%3)*.28f)*d
-            canvas.drawPath(strand,line)
-        }
-
-        // Two long, pointed foreground locks crossing the upper eye line.
-        val lockA=Path().apply {
-            moveTo(w*.29f,-h*.02f); cubicTo(w*.39f,h*.04f,w*.43f,h*.18f,w*.44f,h*.49f)
-            lineTo(w*.36f,h*.36f); cubicTo(w*.35f,h*.19f,w*.32f,h*.09f,w*.29f,-h*.02f); close()
-        }
-        val lockB=Path().apply {
-            moveTo(w*.69f,-h*.02f); cubicTo(w*.60f,h*.05f,w*.57f,h*.18f,w*.55f,h*.46f)
-            lineTo(w*.64f,h*.35f); cubicTo(w*.64f,h*.18f,w*.67f,h*.08f,w*.69f,-h*.02f); close()
-        }
-        p.color=Color.rgb(10,8,11); canvas.drawPath(lockA,p); canvas.drawPath(lockB,p)
-
-        val gazeX=kotlin.math.sin(t*.24f)*.12f+kotlin.math.sin(t*.071f)*.035f
-        val gazeY=kotlin.math.sin(t*.19f+.8f)*.045f
-        val phase=t%5.8f
-        val blink=if(phase>5.45f) {
-            val q=((phase-5.45f)/.35f).coerceIn(0f,1f)
-            if(q<.46f) 1f-q/.46f else .04f+(q-.46f)/.54f*.96f
-        } else 1f
-
-        // Dramatic upper eye sockets and eyebrows.
-        line.color=Color.rgb(5,4,8); line.strokeWidth=8f*d
-        val browY=h*.39f
-        val browL=Path().apply { moveTo(w*.035f,browY); cubicTo(w*.20f,h*.20f,w*.37f,h*.24f,w*.49f,h*.37f) }
-        val browR=Path().apply { moveTo(w*.51f,h*.37f); cubicTo(w*.64f,h*.24f,w*.81f,h*.20f,w*.965f,browY) }
-        canvas.drawPath(browL,line); canvas.drawPath(browR,line)
-
-        val eyeCy=h*.59f
-        val eyeW=w*.49f
-        val eyeH=h*.34f
-        for(side in -1..1 step 2) {
-            val cx=w*.5f+side*w*.255f
-            val cy=eyeCy+kotlin.math.sin(t*.21f+side)*h*.003f
-            val l=cx-eyeW*.5f; val r=cx+eyeW*.5f
-            val top=cy-eyeH*.5f; val bot=cy+eyeH*.5f
-            val shape=Path().apply {
-                moveTo(l,cy)
-                cubicTo(cx-eyeW*.34f,top-eyeH*.25f,cx+eyeW*.30f,top-eyeH*.23f,r,cy-eyeH*.035f)
-                cubicTo(cx+eyeW*.28f,bot+eyeH*.04f,cx-eyeW*.28f,bot+eyeH*.04f,l,cy)
-                close()
-            }
-            canvas.save()
-            canvas.scale(1f,blink,cx,cy)
-            p.shader=android.graphics.RadialGradient(cx,cy-eyeH*.1f,eyeW*.75f,
-                intArrayOf(c(100,0,0,0),c(45,25,29,44),Color.TRANSPARENT),
-                floatArrayOf(.2f,.65f,1f),android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawOval(l-eyeW*.08f,top-eyeH*.55f,r+eyeW*.08f,bot+eyeH*.25f,p); p.shader=null
-            p.shader=android.graphics.LinearGradient(l,top,r,bot,
-                intArrayOf(Color.rgb(245,247,250),Color.rgb(184,198,211),Color.rgb(245,244,241)),
-                null,android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawPath(shape,p); p.shader=null
-            canvas.save(); canvas.clipPath(shape)
-
-            val ix=cx+gazeX*eyeW*.35f
-            val iy=cy+gazeY*eyeH*.55f
-            val ir=eyeH*.49f
-            p.shader=android.graphics.RadialGradient(ix-ir*.18f,iy-ir*.22f,ir*1.55f,
-                intArrayOf(Color.rgb(153,225,255),Color.rgb(50,157,246),Color.rgb(13,67,153),Color.rgb(2,10,31)),
-                floatArrayOf(0f,.34f,.78f,1f),android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(ix,iy,ir,p); p.shader=null
-            line.color=c(240,3,14,35); line.strokeWidth=2.8f*d
-            canvas.drawCircle(ix,iy,ir*.98f,line)
-            for(k in 0 until 150) {
-                val a=k*(2f*Math.PI.toFloat()/150f)
-                val inner=ir*(.25f+(k%5)*.025f)
-                val outer=ir*(.76f+(k%7)*.027f)
-                line.color=c(65+(k%4)*18,100+(k%3)*15,185+(k%4)*10,245)
-                line.strokeWidth=(if(k%8==0)1.1f else .48f)*d
-                canvas.drawLine(ix+kotlin.math.cos(a)*inner,iy+kotlin.math.sin(a)*inner,
-                    ix+kotlin.math.cos(a)*outer,iy+kotlin.math.sin(a)*outer,line)
-            }
-            p.shader=android.graphics.RadialGradient(ix,iy,ir*.34f,
-                intArrayOf(Color.BLACK,Color.rgb(0,4,13)),null,android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawOval(ix-ir*.19f,iy-ir*.39f,ix+ir*.19f,iy+ir*.39f,p); p.shader=null
-            p.color=Color.WHITE; canvas.drawCircle(ix-ir*.31f,iy-ir*.31f,ir*.085f,p)
-            p.color=c(180,206,237,255); canvas.drawCircle(ix+ir*.25f,iy+ir*.22f,ir*.04f,p)
-            p.color=c(55,255,255,255); canvas.drawOval(ix-ir*.8f,iy-ir*.78f,ix+ir*.68f,iy-ir*.54f,p)
-            canvas.restore()
-
-            // Thick ink-like upper eyeliner, pointed wing and fine lower line.
-            line.color=Color.rgb(3,3,7); line.strokeWidth=7f*d
-            val upper=Path().apply {
-                moveTo(l,cy); cubicTo(cx-eyeW*.34f,top-eyeH*.25f,cx+eyeW*.30f,top-eyeH*.23f,r,cy-eyeH*.035f)
-            }
-            canvas.drawPath(upper,line)
-            val wing=Path().apply {
-                moveTo(r-eyeW*.13f,cy-eyeH*.12f); lineTo(r+eyeW*.12f,cy-eyeH*.27f); lineTo(r-eyeW*.18f,cy-eyeH*.035f)
-            }
-            p.color=Color.rgb(3,3,7); canvas.drawPath(wing,p)
-            line.color=c(205,24,27,38); line.strokeWidth=1.6f*d
-            val lower=Path().apply { moveTo(l,cy); cubicTo(cx-eyeW*.25f,bot+eyeH*.04f,cx+eyeW*.27f,bot+eyeH*.04f,r,cy-eyeH*.035f) }
-            canvas.drawPath(lower,line)
-
-            // Long, sharply tapered manga lashes.
-            for(k in 0..30) {
-                val u=k/30f
-                val x=l+eyeW*u
-                val arch=1f-kotlin.math.abs(2f*u-1f)
-                val y=cy-eyeH*(.04f+.16f*arch)
-                val outward=if(u>.5f)1f else -1f
-                val len=(8f+20f*arch+if(u>.78f)9f else 0f)*d
-                val lash=Path().apply {
-                    moveTo(x,y)
-                    cubicTo(x+outward*len*.18f,y-len*.38f,x+outward*len*.68f,y-len*.78f,x+outward*len,y-len)
-                }
-                line.color=Color.rgb(2,2,5); line.strokeWidth=(1.35f+arch*.9f)*d
-                canvas.drawPath(lash,line)
-            }
-            canvas.restore()
-        }
-        postInvalidateDelayed(32)
-    }
-}
 
 private class BatteryIconView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
