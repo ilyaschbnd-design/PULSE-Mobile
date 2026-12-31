@@ -2458,7 +2458,7 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
         val centerY = h * .53f
         val gap = w * .145f
         val eyeW = (w * .265f).coerceAtMost(h * .70f)
-        val eyeH = h * .34f
+        val eyeH = h * .285f
 
         for (side in -1..1 step 2) {
             val cx = centerX + side * gap
@@ -2466,8 +2466,8 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
             val eye = android.graphics.RectF(cx - eyeW/2f, cy - eyeH/2f, cx + eyeW/2f, cy + eyeH/2f)
             val almond = Path().apply {
                 moveTo(eye.left, cy)
-                cubicTo(cx - eyeW*.27f, eye.top - eyeH*.12f, cx + eyeW*.27f, eye.top - eyeH*.12f, eye.right, cy)
-                cubicTo(cx + eyeW*.27f, eye.bottom + eyeH*.12f, cx - eyeW*.27f, eye.bottom + eyeH*.12f, eye.left, cy)
+                cubicTo(cx-eyeW*.30f, eye.top-eyeH*.20f, cx+eyeW*.25f, eye.top-eyeH*.13f, eye.right, cy)
+                cubicTo(cx+eyeW*.25f, eye.bottom+eyeH*.07f, cx-eyeW*.27f, eye.bottom+eyeH*.07f, eye.left, cy)
                 close()
             }
             canvas.save()
@@ -2495,7 +2495,7 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
 
             val ix = cx + gazeX*eyeW*.38f
             val iy = cy + gazeY*eyeH*.55f
-            val radius = eyeH*.355f
+            val radius = eyeH*.39f
             paint.shader = android.graphics.RadialGradient(ix, iy, radius*2f,
                 intArrayOf(Color.argb(65,30,119,190), Color.argb(0,10,35,65)), null, android.graphics.Shader.TileMode.CLAMP)
             canvas.drawCircle(ix, iy, radius*2f, paint)
@@ -2552,12 +2552,12 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
                 cubicTo(cx-eyeW*.27f,eye.bottom+eyeH*.12f,cx+eyeW*.27f,eye.bottom+eyeH*.12f,eye.right,cy)
             },linePaint)
 
-            for (lash in 0..12) {
-                val u = lash/12f
+            for (lash in 0..18) {
+                val u = lash/18f
                 val x = eye.left + eyeW*u
                 val y = cy - eyeH*.12f - eyeH*.19f*(1f-kotlin.math.abs(2f*u-1f))
                 val direction = if (u < .5f) -1f else 1f
-                val length = (5f + 5f*(1f-kotlin.math.abs(2f*u-1f)))*density
+                val length = (7f + 11f*(1f-kotlin.math.abs(2f*u-1f)))*density
                 linePaint.color = Color.rgb(29, 42, 56)
                 linePaint.strokeWidth = (1.0f + (1f-kotlin.math.abs(2f*u-1f))*.45f)*density
                 canvas.drawLine(x,y,x+direction*length*.35f,y-length,linePaint)
