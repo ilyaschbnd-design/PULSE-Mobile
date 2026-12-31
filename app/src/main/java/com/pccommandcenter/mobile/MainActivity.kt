@@ -470,13 +470,25 @@ class MainActivity : AppCompatActivity() {
         pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         addPanel(pairButtons)
 
-        // О центре — в том числе информация об Android-устройстве.
+        // О центре — компактные внутренние вкладки.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
-        updateView = addCard("PULSE MOBILE", "Версия 1.1.7 · Нативное приложение Android")
-        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
-        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
-        hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
+
+        val aboutTabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val phoneTab = smallButton("О ТЕЛЕФОНЕ") { showAboutSection(true) }
+        val pcTab = smallButton("О ПК") { showAboutSection(false) }
+        aboutTabs.addView(phoneTab, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
+        aboutTabs.addView(pcTab, LinearLayout.LayoutParams(0, dp(46), 1f))
+        addPanel(aboutTabs)
+
+        val phoneInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val pcInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+
+        content = phoneInfoSection
+        updateView = addCard("PULSE MOBILE", "Версия 1.1.18 · Нативное приложение Android")
         val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -493,7 +505,17 @@ class MainActivity : AppCompatActivity() {
         }
         val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid: ${Build.VERSION.RELEASE}\\nSDK: ${Build.VERSION.SDK_INT}\\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\nБатарея: $batteryText\\nСеть: $networkText"
         addCard("ИНФОРМАЦИЯ О ТЕЛЕФОНЕ", deviceInfo)
-        addCard("О ПРОЕКТЕ", "PULSE Mobile — приложение-компаньон для PULSE Desktop. Мониторинг и управление компьютером работают по локальной сети.")
+
+        content = pcInfoSection
+        pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
+        hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
+
+        content = page("about")
+        addPanel(phoneInfoSection)
+        addPanel(pcInfoSection)
+        addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
+        connectionView = pages["about"]!!.getChildAt(pages["about"]!!.childCount - 1) as TextView
+        addCard("О ПРОЕКТЕ", "PULSE — система мониторинга и управления компьютером. Мобильное приложение работает вместе с PULSE Desktop по локальной сети.")
         addPanel(smallButton("GitHub · PULSE Mobile") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Mobile")))
         })
@@ -538,6 +560,15 @@ class MainActivity : AppCompatActivity() {
         showSettingsSection(true)
         rebuildScreenTiles()
         applyTheme(currentTheme)
+    }
+
+    private fun showAboutSection(showPhone: Boolean) {
+        pages["about"]?.let { about ->
+            val phone = about.getChildAt(2) as? LinearLayout
+            val pc = about.getChildAt(3) as? LinearLayout
+            phone?.visibility = if (showPhone) View.VISIBLE else View.GONE
+            pc?.visibility = if (showPhone) View.GONE else View.VISIBLE
+        }
     }
 
     private fun buildEcoOverlay() {
@@ -2247,7 +2278,7 @@ class MainActivity : AppCompatActivity() {
                     .put("manufacturer", Build.MANUFACTURER.orEmpty())
                     .put("model", Build.MODEL.orEmpty())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty())
-                    .put("app_version", "1.1.16"))
+                    .put("app_version", "1.1.19"))
             val result = requestJson("http://$host:$port/api/pair", "POST", null, body)
             if (!result.optBoolean("ok")) throw IOException(result.optString("error", "Не удалось подключиться"))
             val returnedPcId = result.optString("pc_id")
@@ -2307,7 +2338,7 @@ class MainActivity : AppCompatActivity() {
             connection.connectTimeout = 5000
             connection.readTimeout = 9000
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.8 Android")
+            connection.setRequestProperty("User-Agent", "PULSE-Android/1.1.19 Android")
             if (!token.isNullOrBlank()) connection.setRequestProperty("X-PULSE-Token", token)
             if (body != null) {
                 connection.doOutput = true
@@ -2435,7 +2466,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.1.15 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile 1.1.19 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
