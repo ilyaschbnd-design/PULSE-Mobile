@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var welcomeView: LinearLayout
     private val clockTask = object : Runnable {
         override fun run() {
-            val now = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date())
+            val now = formatCurrentTime("h:mm:ss a", "HH:mm:ss")
             if (::clockView.isInitialized) clockView.text = now
             if (::ecoClock.isInitialized) ecoClock.text = now
             handler.postDelayed(this, 1000)
@@ -182,6 +182,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedWidgets = linkedSetOf("cpu", "gpu", "cpu_temp", "gpu_temp")
     private var currentTheme = "pulse"
     private var currentDateFormat = "dd.MM.yyyy"
+    private var currentTimeFormat = "24"
     private lateinit var templateDateView: TextView
     private lateinit var rootLayout: LinearLayout
     private lateinit var topBar: LinearLayout
@@ -209,6 +210,7 @@ class MainActivity : AppCompatActivity() {
         widgetConfigs = try { JSONObject(prefs.getString("screen_widget_config", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         currentTheme = (prefs.getString("theme", "pulse") ?: "pulse").let { if (it == "dark") "pulse" else it }
         currentDateFormat = prefs.getString("date_format", "dd.MM.yyyy") ?: "dd.MM.yyyy"
+        currentTimeFormat = prefs.getString("time_format", "24") ?: "24"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 10, 14))
@@ -483,6 +485,17 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
         }
         addPanel(dateFormatRow)
+        addCard("ФОРМАТ ВРЕМЕНИ", "Применяется ко всем часам и временным отметкам в приложении.")
+        val timeFormatRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("24" to "24 часа · 18:45", "12" to "12 часов · 6:45 PM").forEach { (format, label) ->
+            timeFormatRow.addView(smallButton(label) {
+                currentTimeFormat = format
+                prefs.edit().putString("time_format", format).apply()
+                updateAllClocks()
+                Toast.makeText(this, if (format == "24") "Формат времени: 24 часа" else "Формат времени: 12 часов", Toast.LENGTH_SHORT).show()
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        }
+        addPanel(timeFormatRow)
         val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -1169,7 +1182,7 @@ class MainActivity : AppCompatActivity() {
         val task = object : Runnable {
             override fun run() {
                 if (!view.isAttachedToWindow || screenMode != "template") return
-                view.text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                view.text = formatCurrentTime("h:mm a", "HH:mm")
                 view.postDelayed(this, 1000)
             }
         }
@@ -1874,7 +1887,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 is LinearLayout -> {
                     if (view !== rootLayout && view !== topBar && view !== navBar && view !== deviceStatusPanel &&
-                        view !in themePanels && view.background == null) view.setBackgroundColor(Color.TRANSPARENT)
+                        view !in themePanels) {
+                        if (view.background != null) view.background = rounded(card, accent)
+                        else view.setBackgroundColor(Color.TRANSPARENT)
+                    }
                 }
             }
             if (view is android.view.ViewGroup) for (i in 0 until view.childCount) paintTree(view.getChildAt(i))
@@ -1899,6 +1915,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun formatCurrentDate(): String =
         java.text.SimpleDateFormat(currentDateFormat, java.util.Locale("ru", "RU")).format(java.util.Date())
+
+    private fun formatCurrentTime(format12: String, format24: String): String =
+        java.text.SimpleDateFormat(if (currentTimeFormat == "12") format12 else format24, java.util.Locale.US).format(java.util.Date())
+
+    private fun updateAllClocks() {
+        val now = formatCurrentTime("h:mm:ss a", "HH:mm:ss")
+        if (::clockView.isInitialized) clockView.text = now
+        if (::ecoClock.isInitialized) ecoClock.text = now
+    }
 
     private fun updateTemplateDate() {
         if (::templateDateView.isInitialized) templateDateView.text = formatCurrentDate()
