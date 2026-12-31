@@ -19,6 +19,7 @@ import android.os.Handler
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.speech.tts.TextToSpeech
 import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
@@ -144,6 +145,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pcStatusView: TextView
     private lateinit var deviceStatusPanel: LinearLayout
     private var chargeAlertWasActive = false
+    private var chargeSpeech: TextToSpeech? = null
+    private var offlineMode = false
     private lateinit var screenSettingsContent: LinearLayout
     private lateinit var customEditorHolder: LinearLayout
     private lateinit var chargeAlertView: TextView
@@ -1821,10 +1824,10 @@ class MainActivity : AppCompatActivity() {
                 val gate = if (t < 0.28) 1.0 else if (t < 0.56) (if (((t * 18).toInt() % 2) == 0) 1.0 else 0.35) else (1.0 - (t - 0.56) / 0.49).coerceIn(0.0, 1.0)
                 val envelope = (minOf(1.0, t * 24.0) * minOf(1.0, (durationSeconds - t) * 5.0)).coerceIn(0.0, 1.0)
                 val wave = sin(phase) * 0.72 + sin(phase * 0.503) * 0.22 + sin(phase * 2.01) * 0.06
-                samples[i] = (wave * gate * envelope * 10500.0).toInt().toShort()
+                samples[i] = (wave * gate * envelope * 19000.0).toInt().coerceIn(-26000, 26000).toShort()
             }
             val track = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(samples.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
@@ -1832,7 +1835,23 @@ class MainActivity : AppCompatActivity() {
             track.write(samples, 0, samples.size)
             track.play()
             handler.postDelayed({ try { track.stop() } catch (_: Exception) { }; track.release() }, 1400)
+            speakChargeRequestOnce()
         } catch (_: Exception) { }
+    }
+
+    private fun speakChargeRequestOnce() {
+        if (chargeSpeech == null) {
+            chargeSpeech = TextToSpeech(this) { result ->
+                if (result == TextToSpeech.SUCCESS) {
+                    chargeSpeech?.language = java.util.Locale("ru", "RU")
+                    chargeSpeech?.setSpeechRate(0.88f)
+                    chargeSpeech?.setPitch(0.82f)
+                    chargeSpeech?.speak("Нужно подать питание", TextToSpeech.QUEUE_FLUSH, null, "pulse-charge-request")
+                }
+            }
+        } else {
+            chargeSpeech?.speak("Нужно подать питание", TextToSpeech.QUEUE_FLUSH, null, "pulse-charge-request")
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -1974,7 +1993,9 @@ class MainActivity : AppCompatActivity() {
         val scan = welcomeButton("Подключиться по QR", true) { startScanner() }
         page.addView(scan, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(12) })
         val manual = welcomeButton("Подключиться вручную", false) { showManualPairDialog() }
-        page.addView(manual, LinearLayout.LayoutParams(-1, dp(56)))
+        page.addView(manual, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(12) })
+        val offline = welcomeButton("Войти без ПК", false) { enterOfflineMode() }
+        page.addView(offline, LinearLayout.LayoutParams(-1, dp(56)))
         page.addView(TextView(this).apply {
             text = "Локальное подключение к компьютеру через PULSE Desktop"
             textSize = 10f
@@ -1999,6 +2020,18 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener { action() }
         }
+
+    private fun enterOfflineMode() {
+        offlineMode = true
+        pcConnected = false
+        statusView.text = "Автономный режим"
+        pcView.text = "Компьютер не подключён"
+        connectionView.text = "PULSE работает без компьютера. Данные ПК и удалённое управление недоступны."
+        hideWelcomeScreen()
+        showPage("home")
+        updateDeviceStatus()
+        Toast.makeText(this, "Вход без ПК выполнен", Toast.LENGTH_SHORT).show()
+    }
 
     private fun showWelcomeScreen() {
         pcConnected = false
@@ -2143,6 +2176,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshSnapshot() {
+        if (offlineMode) return
         val host = prefs.getString("host", "").orEmpty()
         val token = prefs.getString("token", "").orEmpty()
         val expectedPc = prefs.getString("pc_id", "").orEmpty()
@@ -2354,7 +2388,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); }
     override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); super.onPause() }
-    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); executor.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); chargeSpeech?.stop(); chargeSpeech?.shutdown(); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
