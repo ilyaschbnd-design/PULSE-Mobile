@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hardwareView: TextView
     private lateinit var metricsView: TextView
     private lateinit var fansView: TextView
+    private lateinit var advancedRamView: TextView
+    private lateinit var advancedDiskView: TextView
     private lateinit var updateView: TextView
     private lateinit var content: LinearLayout
     private var currentPcId = ""
@@ -355,10 +357,12 @@ class MainActivity : AppCompatActivity() {
             "cpu_voltage" to "CPU · Напряжение", "gpu" to "GPU · Загрузка",
             "gpu_temp" to "GPU · Температура", "gpu_voltage" to "GPU · Напряжение"
         ))
-        // Вентиляторы.
-        content = page("fans")
-        addPageHeading("СИСТЕМА ОХЛАЖДЕНИЯ")
-        fansView = addCard("ОБОРОТЫ ВЕНТИЛЯТОРОВ", "Ожидаю данные датчиков…")
+        // Расширенное: охлаждение, оперативная память и накопители.
+        content = page("advanced")
+        addPageHeading("РАСШИРЕННЫЙ МОНИТОРИНГ")
+        fansView = addCard("ВЕНТИЛЯТОРЫ", "Ожидаю данные датчиков…")
+        advancedRamView = addCard("ОПЕРАТИВНАЯ ПАМЯТЬ", "Ожидаю данные…")
+        advancedDiskView = addCard("ЖЁСТКИЕ ДИСКИ И SSD", "Ожидаю данные…")
 
         // Управление.
         content = page("control")
@@ -529,8 +533,8 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.rgb(16, 20, 27))
         }
         val tabs = listOf(
-            Triple("home", "⌂", "Главная"), Triple("fans", "◉", "Вентиляторы"),
-            Triple("control", "⌘", "Управление"), Triple("screen", "▦", "Мой экран"),
+            Triple("home", "⌂", "Главная"), Triple("screen", "▦", "Мой экран"),
+            Triple("control", "⌘", "Управление"), Triple("advanced", "◈", "Расширенное"),
             Triple("custom", "⚙", "Настройки"), Triple("about", "ⓘ", "О центре")
         )
         navBar = nav
@@ -2444,6 +2448,31 @@ class MainActivity : AppCompatActivity() {
             previewTiles[key]?.text = value
         }
         val ramValue = display(memory, "percent", "%")
+        val ramUsed = display(memory, "used_gb", " GB", "")
+        val ramTotal = display(memory, "total_gb", " GB", "")
+        val ramDetails = mutableListOf<String>()
+        if (ramUsed.isNotBlank() || ramTotal.isNotBlank()) ramDetails += "Использовано: ${ramUsed.ifBlank { "—" }} / ${ramTotal.ifBlank { "—" }}"
+        if (ramValue != "Нет данных") ramDetails += "Загрузка: $ramValue"
+        val ramModuleLines = (0 until ramList.length()).mapNotNull { i ->
+            ramList.optJSONObject(i)?.let { module ->
+                val maker = module.optString("manufacturer", "").trim()
+                val part = module.optString("part_number", "").trim()
+                val capacity = module.optString("capacity_bytes", "").toLongOrNull()?.let { String.format(java.util.Locale.US, "%.1f GB", it / 1024.0 / 1024.0 / 1024.0) } ?: ""
+                val speed = module.optString("speed_mhz", "").takeIf { it.isNotBlank() }?.let { "$it MHz" } ?: ""
+                listOf(maker, part, capacity, speed).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
+            }
+        }
+        advancedRamView.text = (ramDetails + ramModuleLines.mapIndexed { i, line -> "Модуль ${i + 1}: $line" }).joinToString("\\n").ifBlank { "Нет данных об оперативной памяти" }
+        val diskDetails = (0 until diskList.length()).mapNotNull { i ->
+            diskList.optJSONObject(i)?.let { disk ->
+                val name = disk.optString("model", disk.optString("name", "Накопитель ${i + 1}")).trim()
+                val capacityBytes = disk.optString("capacity_bytes", disk.optString("size_bytes", "")).toLongOrNull()
+                val capacity = capacityBytes?.let { String.format(java.util.Locale.US, "%.1f GB", it / 1_000_000_000.0) } ?: ""
+                val kind = disk.optString("media_type", disk.optString("type", "")).trim()
+                listOf(name, capacity, kind).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+        }
+        advancedDiskView.text = if (diskDetails.isEmpty()) "Накопители не определены" else diskDetails.mapIndexed { i, line -> "${i + 1}. $line" }.joinToString("\\n")
         val networkValue = data.optJSONObject("network")?.let { display(it, "down", " MB/s") + " ↓" } ?: "Нет данных"
         val disksValue = if (diskList.length() > 0) diskList.length().toString() + " DRIVES" else "Нет данных"
         val pcValue = pc.optString("name", "Нет подключения")
