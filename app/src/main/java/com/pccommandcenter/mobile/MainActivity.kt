@@ -599,9 +599,11 @@ class MainActivity : AppCompatActivity() {
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (active) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            val cutoutParams = window.attributes
-            cutoutParams.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            window.attributes = cutoutParams
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val cutoutParams = window.attributes
+                cutoutParams.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                window.attributes = cutoutParams
+            }
             WindowCompat.setDecorFitsSystemWindows(window, false)
             insets.hide(WindowInsetsCompat.Type.systemBars())
             insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -2422,53 +2424,110 @@ class PulseCaptureActivity : CaptureActivity()
 
 
 private class CosmicEyesView(context: android.content.Context) : View(context) {
-    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val irisPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pupilPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = resources.displayMetrics.density * 1.5f; color = Color.argb(75, 92, 161, 206) }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
     private val density = resources.displayMetrics.density
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat(); val h = height.toFloat()
-        canvas.drawColor(Color.rgb(4, 6, 11))
+        val w = width.toFloat()
+        val h = height.toFloat()
+        canvas.drawColor(Color.rgb(3, 5, 9))
         val t = android.os.SystemClock.uptimeMillis() / 1000f
-        val gazeX = sin(t * .34f) * .34f + sin(t * .13f) * .12f
-        val gazeY = sin(t * .21f + .8f) * .12f
-        val centerX = w / 2f; val centerY = h * .53f
-        val eyeGap = w * .145f
-        val eyeW = (w * .245f).coerceAtMost(h * .66f)
-        val eyeH = h * .31f
+        val gazeX = sin(t * .29f) * .27f + sin(t * .11f) * .08f
+        val gazeY = sin(t * .19f + .7f) * .10f
+        val blinkCycle = t % 8.5f
+        val blink = if (blinkCycle > 8.12f) (0.12f + 0.88f * kotlin.math.abs(blinkCycle - 8.33f) / .21f).coerceIn(.12f, 1f) else 1f
+        val centerX = w / 2f
+        val centerY = h * .53f
+        val gap = w * .145f
+        val eyeW = (w * .265f).coerceAtMost(h * .70f)
+        val eyeH = h * .34f
+
         for (side in -1..1 step 2) {
-            val cx = centerX + side * eyeGap
-            val cy = centerY + sin(t * .25f + side) * h * .008f
-            val shape = android.graphics.RectF(cx - eyeW/2f, cy - eyeH/2f, cx + eyeW/2f, cy + eyeH/2f)
-            eyePaint.shader = android.graphics.RadialGradient(cx, cy, eyeW * .75f,
-                intArrayOf(Color.rgb(27, 62, 91), Color.rgb(10, 20, 34), Color.rgb(5, 9, 16)), floatArrayOf(.05f, .62f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawOval(shape, eyePaint); eyePaint.shader = null
-            canvas.drawOval(shape, outlinePaint)
-            val ix = cx + gazeX * eyeW * .38f; val iy = cy + gazeY * eyeH * .65f
-            val radius = eyeH * .34f
-            glowPaint.shader = android.graphics.RadialGradient(ix, iy, radius * 2.2f,
-                intArrayOf(Color.argb(55, 42, 153, 226), Color.argb(0, 20, 80, 140)), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(ix, iy, radius * 2.2f, glowPaint); glowPaint.shader = null
-            irisPaint.shader = android.graphics.RadialGradient(ix - radius*.2f, iy - radius*.25f, radius*1.35f,
-                intArrayOf(Color.rgb(118, 207, 255), Color.rgb(35, 112, 184), Color.rgb(8, 29, 59)), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(ix, iy, radius, irisPaint); irisPaint.shader = null
+            val cx = centerX + side * gap
+            val cy = centerY + sin(t * .22f + side) * h * .006f
+            val eye = android.graphics.RectF(cx - eyeW/2f, cy - eyeH/2f, cx + eyeW/2f, cy + eyeH/2f)
+            canvas.save()
+            canvas.scale(1f, blink, cx, cy)
+            paint.shader = android.graphics.RadialGradient(cx, cy, eyeW * .78f,
+                intArrayOf(Color.rgb(218, 228, 234), Color.rgb(135, 157, 170), Color.rgb(30, 43, 56)),
+                floatArrayOf(0f, .72f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawOval(eye, paint)
+            paint.shader = null
+            canvas.save()
+            canvas.clipPath(Path().apply { addOval(eye, Path.Direction.CW) })
+
+            // Fine, low-contrast veins across the sclera.
+            for (v in 0..10) {
+                val edge = if (v % 2 == 0) -1f else 1f
+                val sy = cy + (v - 5) * eyeH * .047f
+                val vein = Path().apply {
+                    moveTo(cx + edge * eyeW * .29f, sy)
+                    cubicTo(cx + edge * eyeW * .37f, sy - eyeH * .035f,
+                        cx + edge * eyeW * .41f, sy + eyeH * .025f,
+                        cx + edge * eyeW * .48f, sy + eyeH * .045f)
+                }
+                linePaint.color = Color.argb(43, 91, 126, 158)
+                linePaint.strokeWidth = .75f * density
+                canvas.drawPath(vein, linePaint)
+            }
+
+            val ix = cx + gazeX * eyeW * .38f
+            val iy = cy + gazeY * eyeH * .55f
+            val radius = eyeH * .355f
+            paint.shader = android.graphics.RadialGradient(ix, iy, radius * 2f,
+                intArrayOf(Color.argb(64, 30, 119, 190), Color.argb(0, 10, 35, 65)),
+                null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(ix, iy, radius * 2f, paint)
+            paint.shader = null
+            paint.shader = android.graphics.RadialGradient(ix - radius*.22f, iy - radius*.25f, radius*1.35f,
+                intArrayOf(Color.rgb(145, 215, 246), Color.rgb(57, 143, 207), Color.rgb(13, 49, 91), Color.rgb(5, 17, 34)),
+                floatArrayOf(0f, .38f, .76f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(ix, iy, radius, paint)
+            paint.shader = null
+
+            // Radial iris fibres give the blue iris a natural, detailed texture.
+            for (k in 0 until 48) {
+                val angle = (k / 48f) * (2f * Math.PI.toFloat())
+                val r1 = radius * .55f
+                val r2 = radius * (.86f + (k % 3) * .025f)
+                linePaint.color = Color.argb(if (k % 3 == 0) 105 else 62, 126, 202, 239)
+                linePaint.strokeWidth = if (k % 4 == 0) 1.0f * density else .55f * density
+                canvas.drawLine(ix + kotlin.math.cos(angle)*r1, iy + kotlin.math.sin(angle)*r1,
+                    ix + kotlin.math.cos(angle)*r2, iy + kotlin.math.sin(angle)*r2, linePaint)
+            }
+
+            // Narrow vertical alien pupil.
             val slit = Path().apply {
-                moveTo(ix, iy - radius*.72f)
-                cubicTo(ix + radius*.42f, iy - radius*.2f, ix + radius*.34f, iy + radius*.52f, ix, iy + radius*.7f)
-                cubicTo(ix - radius*.34f, iy + radius*.52f, ix - radius*.42f, iy - radius*.2f, ix, iy - radius*.72f)
+                moveTo(ix, iy - radius*.76f)
+                cubicTo(ix + radius*.28f, iy - radius*.28f, ix + radius*.27f, iy + radius*.42f, ix, iy + radius*.76f)
+                cubicTo(ix - radius*.27f, iy + radius*.42f, ix - radius*.28f, iy - radius*.28f, ix, iy - radius*.76f)
                 close()
             }
-            pupilPaint.color = Color.rgb(2, 8, 18); canvas.drawPath(slit, pupilPaint)
-            pupilPaint.color = Color.argb(190, 118, 213, 255); pupilPaint.style = Paint.Style.STROKE; pupilPaint.strokeWidth = density
-            canvas.drawPath(slit, pupilPaint); pupilPaint.style = Paint.Style.FILL
-            pupilPaint.color = Color.argb(170, 214, 240, 255)
-            canvas.drawCircle(ix - radius*.28f, iy - radius*.32f, radius*.075f, pupilPaint)
+            paint.color = Color.rgb(1, 5, 13)
+            canvas.drawPath(slit, paint)
+            paint.color = Color.argb(185, 113, 197, 244)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.0f * density
+            canvas.drawPath(slit, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(205, 235, 248, 255)
+            canvas.drawCircle(ix - radius*.28f, iy - radius*.30f, radius*.07f, paint)
+            canvas.restore()
+
+            paint.color = Color.argb(105, 103, 167, 209)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.2f * density
+            canvas.drawOval(eye, paint)
+            paint.style = Paint.Style.FILL
+            canvas.restore()
         }
-        postInvalidateDelayed(42)
+        postInvalidateDelayed(45)
     }
 }
 
