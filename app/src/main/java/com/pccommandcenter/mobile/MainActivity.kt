@@ -484,11 +484,11 @@ class MainActivity : AppCompatActivity() {
         aboutTabs.addView(pcTab, LinearLayout.LayoutParams(0, dp(46), 1f))
         addPanel(aboutTabs)
 
-        val phoneInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val pcInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val phoneInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "about_phone_section" }
+        val pcInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; tag = "about_pc_section" }
 
         content = phoneInfoSection
-        updateView = addCard("PULSE MOBILE", "Версия 1.1.18 · Нативное приложение Android")
+        updateView = addCard("PULSE MOBILE", "Версия ${BuildConfig.VERSION_NAME} · Нативное приложение Android")
         val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val batteryScale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -563,10 +563,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAboutSection(showPhone: Boolean) {
         pages["about"]?.let { about ->
-            val phone = about.getChildAt(2) as? LinearLayout
-            val pc = about.getChildAt(3) as? LinearLayout
-            phone?.visibility = if (showPhone) View.VISIBLE else View.GONE
-            pc?.visibility = if (showPhone) View.GONE else View.VISIBLE
+            about.findViewWithTag<LinearLayout>("about_phone_section")?.visibility =
+                if (showPhone) View.VISIBLE else View.GONE
+            about.findViewWithTag<LinearLayout>("about_pc_section")?.visibility =
+                if (showPhone) View.GONE else View.VISIBLE
         }
     }
 
@@ -2465,7 +2465,7 @@ class MainActivity : AppCompatActivity() {
         } else validFans.joinToString("\\n") { fan ->
             "${fan.optString("name", "Вентилятор")}: ${fan.opt("rpm")} RPM"
         }
-        updateView.text = "PULSE Mobile 1.1.19 · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
+        updateView.text = "PULSE Mobile ${BuildConfig.VERSION_NAME} · Источник комплектующих: ${hw.optString("source", "Windows WMI")} · Обновление каждые 2,5 секунды"
 
         statusView.text = "Подключено"
         pcConnected = true
