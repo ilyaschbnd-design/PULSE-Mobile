@@ -466,6 +466,10 @@ class MainActivity : AppCompatActivity() {
         })
         addPanel(chargeSeek)
         content = generalSettingsContent
+        addPageHeading("ОБЩИЕ НАСТРОЙКИ")
+
+        val appearanceFolder = addSettingsFolder("ВНЕШНИЙ ВИД", "Тема и оформление приложения")
+        content = appearanceFolder
         addCard("ТЕМА ОФОРМЛЕНИЯ", "Выбери стиль интерфейса PULSE.")
         val themeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -474,51 +478,42 @@ class MainActivity : AppCompatActivity() {
         }
         themeScroll.addView(themeRow)
         addPanel(themeScroll)
+
+        content = generalSettingsContent
+        val dateTimeFolder = addSettingsFolder("ДАТА И ВРЕМЯ", "Формат даты и отображение часов")
+        content = dateTimeFolder
         addCard("ФОРМАТ ДАТЫ", "Выбери, как дата будет отображаться в интерфейсе.")
-        val dateFormatRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val dateFormatRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listOf("dd.MM.yyyy" to "31.12.2026", "yyyy-MM-dd" to "2026-12-31", "MM/dd/yyyy" to "12/31/2026", "d MMM yyyy" to "31 дек. 2026").forEach { (pattern, label) ->
-            dateFormatRow.addView(smallButton(label) {
+            addPanel(smallButton(label) {
                 currentDateFormat = pattern
                 prefs.edit().putString("date_format", pattern).apply()
                 updateTemplateDate()
                 Toast.makeText(this, "Формат даты: $label", Toast.LENGTH_SHORT).show()
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            })
         }
-        addPanel(dateFormatRow)
-        addCard("ФОРМАТ ВРЕМЕНИ", "Применяется ко всем часам и временным отметкам в приложении.")
-        val timeFormatRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        addCard("ФОРМАТ ВРЕМЕНИ", "Применяется ко всем часам и временным отметкам.")
         listOf("24" to "24 часа · 18:45", "12" to "12 часов · 6:45 PM").forEach { (format, label) ->
-            timeFormatRow.addView(smallButton(label) {
+            addPanel(smallButton(label) {
                 currentTimeFormat = format
                 prefs.edit().putString("time_format", format).apply()
                 updateAllClocks()
                 Toast.makeText(this, if (format == "24") "Формат времени: 24 часа" else "Формат времени: 12 часов", Toast.LENGTH_SHORT).show()
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            })
         }
-        addPanel(timeFormatRow)
-        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pairButtons.addView(smallButton("Сканировать QR") { startScanner() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        pairButtons.addView(smallButton("Отключить ПК") { disconnect() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addPanel(pairButtons)
 
-        // О центре — компактные внутренние вкладки.
+        content = generalSettingsContent
+        val connectionFolder = addSettingsFolder("ПОДКЛЮЧЕНИЕ", "Сопряжение телефона с компьютером")
+        content = connectionFolder
+        val pairButtons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addPanel(smallButton("Сканировать QR") { startScanner() })
+        addPanel(smallButton("Отключить ПК") { disconnect() })
+        // О центре — информация разложена по отдельным раскрывающимся подразделам.
         content = page("about")
         addPageHeading("О ЦЕНТРЕ PULSE")
 
-        val aboutTabs = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        val phoneTab = smallButton("О ТЕЛЕФОНЕ") { showAboutSection(true) }
-        val pcTab = smallButton("О ПК") { showAboutSection(false) }
-        aboutTabs.addView(phoneTab, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
-        aboutTabs.addView(pcTab, LinearLayout.LayoutParams(0, dp(46), 1f))
-        addPanel(aboutTabs)
-
-        val phoneInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "about_phone_section" }
-        val pcInfoSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; tag = "about_pc_section" }
-
-        content = phoneInfoSection
+        val phoneFolder = addSettingsFolder("О ТЕЛЕФОНЕ", "Модель устройства, Android, батарея и сеть")
+        content = phoneFolder
         updateView = addCard("PULSE MOBILE", "Версия ${BuildConfig.VERSION_NAME} · Нативное приложение Android")
         val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val batteryLevel = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -535,17 +530,23 @@ class MainActivity : AppCompatActivity() {
             else -> "Подключено"
         }
         val deviceInfo = "Устройство: ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid: ${Build.VERSION.RELEASE}\\nSDK: ${Build.VERSION.SDK_INT}\\nАрхитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\nБатарея: $batteryText\\nСеть: $networkText"
-        addCard("ИНФОРМАЦИЯ О ТЕЛЕФОНЕ", deviceInfo)
+        addCard("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ", deviceInfo)
 
-        content = pcInfoSection
+        content = page("about")
+        val pcFolder = addSettingsFolder("О КОМПЬЮТЕРЕ", "Сведения о ПК и установленных комплектующих")
+        content = pcFolder
         pcView = addCard("КОМПЬЮТЕР", "Ожидаю подключение")
         hardwareView = addCard("КОМПЛЕКТУЮЩИЕ ПК", "Данные появятся после подключения.")
 
         content = page("about")
-        addPanel(phoneInfoSection)
-        addPanel(pcInfoSection)
-        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
-        addCard("О ПРОЕКТЕ", "PULSE — система мониторинга и управления компьютером. Мобильное приложение работает вместе с PULSE Desktop по локальной сети.")
+        val connectionAboutFolder = addSettingsFolder("ПОДКЛЮЧЕНИЕ", "Состояние связи телефона с PULSE Desktop")
+        content = connectionAboutFolder
+        connectionView = addCard("СТАТУС ПОДКЛЮЧЕНИЯ", "Отсканируй QR-код компьютера.")
+
+        content = page("about")
+        val projectFolder = addSettingsFolder("О ПРОЕКТЕ", "Что такое PULSE и ссылки на исходный код")
+        content = projectFolder
+        addCard("PULSE", "PULSE — система мониторинга и управления компьютером. Мобильное приложение работает вместе с PULSE Desktop по локальной сети.")
         addPanel(smallButton("GitHub · PULSE Mobile") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Mobile")))
         })
@@ -553,6 +554,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Desktop")))
         })
 
+        content = page("about")
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -740,6 +742,58 @@ class MainActivity : AppCompatActivity() {
             WindowCompat.setDecorFitsSystemWindows(window, currentPageKey != "screen")
             if (currentPageKey != "screen") insets.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private fun addSettingsFolder(title: String, subtitle: String): LinearLayout {
+        val parent = content
+        val folder = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(3), 0, dp(3))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            background = rounded(Color.rgb(17, 25, 35), Color.rgb(38, 53, 70))
+            isClickable = true
+            isFocusable = true
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(205, 220, 235))
+        })
+        labels.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 10f
+            setTextColor(Color.rgb(135, 153, 172))
+            setPadding(0, dp(3), 0, 0)
+        })
+        val arrow = TextView(this).apply {
+            text = "⌄"
+            textSize = 22f
+            setTextColor(Color.rgb(72, 190, 255))
+            gravity = Gravity.CENTER
+        }
+        header.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(arrow, LinearLayout.LayoutParams(dp(28), dp(28)))
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        header.setOnClickListener {
+            val opening = body.visibility != View.VISIBLE
+            body.visibility = if (opening) View.VISIBLE else View.GONE
+            arrow.text = if (opening) "⌃" else "⌄"
+        }
+        folder.addView(header)
+        folder.addView(body)
+        parent.addView(folder, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        themePanels.add(header)
+        return body
     }
 
     private fun addPageHeading(value: String) {
