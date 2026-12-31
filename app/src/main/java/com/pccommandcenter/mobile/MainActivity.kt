@@ -7,6 +7,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.content.ClipData
 import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -17,15 +18,17 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.speech.tts.TextToSpeech
 import android.os.Looper
 import android.view.Gravity
+import android.view.Surface
+import android.view.TextureView
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
-import android.widget.VideoView
 import android.view.View
 import android.widget.Button
 import android.widget.CalendarView
@@ -83,7 +86,9 @@ class MainActivity : AppCompatActivity() {
     private var currentPageKey = "home"
     private var ecoEnabled = false
     private lateinit var ecoOverlay: FrameLayout
-    private lateinit var ecoVideo: VideoView
+    private lateinit var ecoTexture: TextureView
+    private var ecoPlayer: MediaPlayer? = null
+    private var ecoSurface: Surface? = null
     private lateinit var ecoClock: TextView
     private lateinit var ecoButton: TextView
 
@@ -542,16 +547,37 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
             isClickable = true
         }
-        ecoVideo = VideoView(this).apply {
-            setBackgroundColor(Color.rgb(4, 6, 11))
-            setVideoURI(Uri.parse("android.resource://" + packageName + "/" + R.raw.eco_video))
-            setOnPreparedListener { player ->
-                player.isLooping = true
-                player.setVolume(0f, 0f)
-                if (ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) start()
+        ecoTexture = TextureView(this).apply {
+            isOpaque = true
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                    releaseEcoPlayer()
+                    try {
+                        ecoSurface = Surface(surface)
+                        ecoPlayer = MediaPlayer.create(this@MainActivity, R.raw.eco_video)?.apply {
+                            setSurface(ecoSurface)
+                            isLooping = true
+                            setVolume(0f, 0f)
+                            setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                            if (ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) start()
+                        }
+                        if (ecoPlayer == null) {
+                            android.util.Log.e("PULSE-ECO", "MediaPlayer.create returned null")
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("PULSE-ECO", "Video initialization failed", e)
+                        releaseEcoPlayer()
+                    }
+                }
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                    releaseEcoPlayer()
+                    return true
+                }
             }
         }
-        ecoOverlay.addView(ecoVideo, FrameLayout.LayoutParams(-1, -1))
+        ecoOverlay.addView(ecoTexture, FrameLayout.LayoutParams(-1, -1))
         ecoClock = TextView(this).apply {
             text = "12:00 AM"; textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -603,11 +629,28 @@ class MainActivity : AppCompatActivity() {
         ecoButton.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).start()
     }
 
+    private fun startEcoVideo() {
+        val player = ecoPlayer ?: return
+        try {
+            if (!player.isPlaying) player.start()
+        } catch (e: IllegalStateException) {
+            android.util.Log.e("PULSE-ECO", "Unable to start ECO video", e)
+        }
+    }
+
+    private fun releaseEcoPlayer() {
+        try { ecoPlayer?.stop() } catch (_: Exception) {}
+        try { ecoPlayer?.release() } catch (_: Exception) {}
+        ecoPlayer = null
+        try { ecoSurface?.release() } catch (_: Exception) {}
+        ecoSurface = null
+    }
+
     private fun updateEcoOverlay() {
         if (!::ecoOverlay.isInitialized) return
         val active = ecoEnabled && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         ecoOverlay.visibility = if (active) View.VISIBLE else View.GONE
-        if (active) { if (!ecoVideo.isPlaying) ecoVideo.start() } else if (ecoVideo.isPlaying) ecoVideo.pause()
+        if (active) startEcoVideo() else ecoPlayer?.let { if (it.isPlaying) it.pause() }
         if (active) {
             // Battery broadcasts are sticky; read the current level immediately on ECO entry.
             val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -2439,8 +2482,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); updateDeviceStatus(); handler.removeCallbacks(pollTask); handler.post(pollTask); handler.removeCallbacks(clockTask); handler.post(clockTask); }
-    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); if (::ecoVideo.isInitialized && ecoVideo.isPlaying) ecoVideo.pause(); super.onPause() }
-    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); chargeSpeech?.stop(); chargeSpeech?.shutdown(); executor.shutdownNow(); super.onDestroy() }
+    override fun onPause() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); ecoPlayer?.let { if (it.isPlaying) it.pause() }; super.onPause() }
+    override fun onDestroy() { handler.removeCallbacks(pollTask); handler.removeCallbacks(clockTask); releaseEcoPlayer(); chargeSpeech?.stop(); chargeSpeech?.shutdown(); executor.shutdownNow(); super.onDestroy() }
 }
 
 class PulseCaptureActivity : CaptureActivity()
