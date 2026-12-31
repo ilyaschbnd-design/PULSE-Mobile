@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var welcomeView: LinearLayout
     private val clockTask = object : Runnable {
         override fun run() {
-            val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            val now = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date())
             if (::clockView.isInitialized) clockView.text = now
             if (::ecoClock.isInitialized) ecoClock.text = now
             handler.postDelayed(this, 1000)
@@ -542,7 +542,7 @@ class MainActivity : AppCompatActivity() {
             addView(CosmicEyesView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
         }
         ecoClock = TextView(this).apply {
-            text = "00:00"; textSize = 17f
+            text = "12:00 AM"; textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.rgb(145, 190, 218)); gravity = Gravity.CENTER
             setPadding(dp(15), dp(9), dp(15), dp(9))
@@ -550,6 +550,23 @@ class MainActivity : AppCompatActivity() {
             elevation = dp(5).toFloat()
         }
         ecoOverlay.addView(ecoClock, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(18); topMargin = dp(18) })
+        val ecoBatteryGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply { setColor(Color.argb(115, 13, 23, 35)); setStroke(dp(1), Color.argb(115, 65, 111, 145)); cornerRadius = dp(11).toFloat() }
+            elevation = dp(5).toFloat()
+        }
+        val ecoBatteryIcon = BatteryIconView(this)
+        ecoBatteryGroup.addView(ecoBatteryIcon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(6) })
+        val ecoBatteryPercent = TextView(this).apply {
+            text = "—%"; textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(174, 202, 222)); gravity = Gravity.CENTER
+        }
+        ecoBatteryGroup.addView(ecoBatteryPercent)
+        ecoBatteryGroup.tag = Pair(ecoBatteryIcon, ecoBatteryPercent)
+        ecoOverlay.addView(ecoBatteryGroup, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(18); topMargin = dp(18) })
         decor.addView(ecoOverlay, android.view.ViewGroup.LayoutParams(-1, -1))
     }
 
@@ -582,6 +599,9 @@ class MainActivity : AppCompatActivity() {
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (active) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val cutoutParams = window.attributes
+            cutoutParams.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = cutoutParams
             WindowCompat.setDecorFitsSystemWindows(window, false)
             insets.hide(WindowInsetsCompat.Type.systemBars())
             insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -1797,6 +1817,12 @@ class MainActivity : AppCompatActivity() {
         val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         batteryIconView.update(percent.coerceAtLeast(0), charging)
         batteryStatusView.text = if (percent >= 0) "$percent%" else "—%"
+        if (::ecoOverlay.isInitialized && ecoOverlay.visibility == View.VISIBLE) {
+            val group = (0 until ecoOverlay.childCount).mapNotNull { ecoOverlay.getChildAt(it) as? LinearLayout }.firstOrNull()
+            val parts = group?.tag as? Pair<*, *>
+            (parts?.first as? BatteryIconView)?.update(percent.coerceAtLeast(0), charging)
+            (parts?.second as? TextView)?.text = if (percent >= 0) "$percent%" else "—%"
+        }
         if (::chargeAlertView.isInitialized) {
             val threshold = prefs.getInt("charge_alert_threshold", 20).coerceIn(10,50)
             val shouldAlert = percent in 0..threshold && !charging && currentPageKey == "screen"
@@ -1824,7 +1850,7 @@ class MainActivity : AppCompatActivity() {
                 val gate = if (t < 0.28) 1.0 else if (t < 0.56) (if (((t * 18).toInt() % 2) == 0) 1.0 else 0.35) else (1.0 - (t - 0.56) / 0.49).coerceIn(0.0, 1.0)
                 val envelope = (minOf(1.0, t * 24.0) * minOf(1.0, (durationSeconds - t) * 5.0)).coerceIn(0.0, 1.0)
                 val wave = sin(phase) * 0.72 + sin(phase * 0.503) * 0.22 + sin(phase * 2.01) * 0.06
-                samples[i] = (wave * gate * envelope * 19000.0).toInt().coerceIn(-26000, 26000).toShort()
+                samples[i] = (wave * gate * envelope * 27000.0).toInt().coerceIn(-30000, 30000).toShort()
             }
             val track = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -1844,9 +1870,9 @@ class MainActivity : AppCompatActivity() {
             chargeSpeech = TextToSpeech(this) { result ->
                 if (result == TextToSpeech.SUCCESS) {
                     chargeSpeech?.language = java.util.Locale("ru", "RU")
-                    chargeSpeech?.setSpeechRate(0.88f)
-                    chargeSpeech?.setPitch(0.82f)
-                    chargeSpeech?.speak("Нужно подать питание", TextToSpeech.QUEUE_FLUSH, null, "pulse-charge-request")
+                    chargeSpeech?.setSpeechRate(0.96f)
+                    chargeSpeech?.setPitch(0.98f)
+                    chargeSpeech?.speak("Нужно подать питание", TextToSpeech.QUEUE_FLUSH, android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }, "pulse-charge-request")
                 }
             }
         } else {
