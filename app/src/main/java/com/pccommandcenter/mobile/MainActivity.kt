@@ -2628,7 +2628,7 @@ private class CosmicEyesView(context: android.content.Context) : View(context) {
                 stroke.color = color(alpha, 100+(k%3)*12, 174+(k%4)*10, 224+(k%2)*18)
                 stroke.strokeWidth = (if(k%9==0) 1.05f else .48f)*density
                 canvas.drawLine(irisX+kotlin.math.cos(angle)*inner, irisY+sin(angle)*inner,
-                    irisX+cos(angle)*outer, irisY+sin(angle)*outer, stroke)
+                    irisX+kotlin.math.cos(angle)*outer, irisY+sin(angle)*outer, stroke)
             }
             stroke.color = color(95, 177, 220, 246)
             stroke.strokeWidth = .7f*density
