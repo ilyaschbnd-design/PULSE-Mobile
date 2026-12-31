@@ -513,8 +513,7 @@ class MainActivity : AppCompatActivity() {
         content = page("about")
         addPanel(phoneInfoSection)
         addPanel(pcInfoSection)
-        addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
-        connectionView = pages["about"]!!.getChildAt(pages["about"]!!.childCount - 1) as TextView
+        connectionView = addCard("ПОДКЛЮЧЕНИЕ", "Отсканируй QR-код компьютера.")
         addCard("О ПРОЕКТЕ", "PULSE — система мониторинга и управления компьютером. Мобильное приложение работает вместе с PULSE Desktop по локальной сети.")
         addPanel(smallButton("GitHub · PULSE Mobile") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ilyaschbnd-design/PULSE-Mobile")))
